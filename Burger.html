@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Burger Assembly</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #222; font-family: sans-serif; }
+        #ui {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+        }
+        button {
+            pointer-events: auto;
+            background: #f2a950;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #592808;
+            cursor: pointer;
+            border-radius: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+        button:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <button onclick="resetAnimation()">ASSEMBLE BURGER</button>
+    </div>
+
+    <!-- Load Three.js and OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // --- Configuration ---
+        const CONFIG = {
+            dropHeight: 15,
+            springStrength: 0.15,
+            damping: 0.7, // 0.1 = bouncy, 0.9 = stiff
+            interval: 200 // ms between drops
+        };
+
+        // --- Variables ---
+        let scene, camera, renderer, controls;
+        let ingredients = []; // Stores { mesh, targetY, velocity, isActive }
+        let currentDropIndex = 0;
+        let lastTime = 0;
+        let timer = 0;
+
+        // --- Init ---
+        function init() {
+            // 1. Scene Setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x333333); // Dark Table
+
+            // 2. Camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 8, 14);
+            camera.lookAt(0, 2, 0);
+
+            // 3. Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            // 4. Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.target.set(0, 2, 0);
+
+            // 5. Lights
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(5, 10, 5);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            // Spot light to highlight the burger
+            const spotLight = new THREE.SpotLight(0xffaa00, 0.5);
+            spotLight.position.set(-5, 8, 0);
+            spotLight.lookAt(0, 0, 0);
+            scene.add(spotLight);
+
+            // 6. Build The Burger
+            buildBurger();
+
+            // 7. Loop
+            requestAnimationFrame(animate);
+
+            // Resize event
+            window.addEventListener('resize', onResize);
+        }
+
+        // --- Geometry Builders ---
+        
+        function createMesh(geo, color, roughness = 0.5) {
+            const mat = new THREE.MeshStandardMaterial({ 
+                color: color, 
+                roughness: roughness,
+                flatShading: false
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        function buildBurger() {
+            // Clear existing
+            ingredients.forEach(i => scene.remove(i.mesh));
+            ingredients = [];
+            currentDropIndex = 0;
+
+            let stackY = 0; // Cumulative height tracker
+
+            // --- 1. Bottom Bun ---
+            const bunBotGeo = new THREE.CylinderGeometry(2.2, 2.2, 0.6, 32);
+            const bunBot = createMesh(bunBotGeo, 0xf2a950);
+            addIngredient(bunBot, 0.6, stackY);
+            stackY += 0.3; // Half height
+            
+            // --- 2. Lettuce (Crinkled) ---
+            // Use a Dodecahedron scaled down Y to look like a leafy chunk
+            const lettuceGeo = new THREE.DodecahedronGeometry(2.4, 0);
+            const lettuce = createMesh(lettuceGeo, 0x6aa84f, 0.8);
+            lettuce.scale.set(1, 0.15, 1);
+            stackY += 0.2;
+            addIngredient(lettuce, 0.3, stackY);
+            stackY += 0.2;
+
+            // --- 3. Patty ---
+            const pattyGeo = new THREE.CylinderGeometry(2.1, 2.1, 0.5, 32);
+            const patty = createMesh(pattyGeo, 0x592808, 0.9); // Dark brown
+            // Add texture noise by slight scaling
+            patty.scale.set(1, 1, 0.95);
+            addIngredient(patty, 0.5, stackY);
+            stackY += 0.25;
+
+            // --- 4. Cheese ---
+            // A thin box, rotated slightly
+            const cheeseGeo = new THREE.BoxGeometry(3.2, 0.1, 3.2);
+            const cheese = createMesh(cheeseGeo, 0xf2c84b, 0.2);
+            cheese.rotation.y = Math.PI / 4; // Diamond shape
+            // Slightly melt corners (visual trick: just place it)
+            stackY += 0.05;
+            addIngredient(cheese, 0.1, stackY);
+            stackY += 0.05;
+
+            // --- 5. Tomato ---
+            const tomatoGeo = new THREE.CylinderGeometry(1.8, 1.8, 0.2, 32);
+            const tomato = createMesh(tomatoGeo, 0xcc0000, 0.1);
+            stackY += 0.1;
+            addIngredient(tomato, 0.2, stackY);
+            stackY += 0.1;
+
+            // --- 6. Top Bun (With Seeds) ---
+            const bunTopGroup = new THREE.Group();
+            
+            // The Bun Dome
+            const bunTopGeo = new THREE.SphereGeometry(2.2, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
+            const bunTopMat = new THREE.MeshStandardMaterial({ color: 0xf2a950 });
+            const bunTopMesh = new THREE.Mesh(bunTopGeo, bunTopMat);
+            bunTopMesh.scale.set(1, 0.8, 1); // Flatten slightly
+            bunTopMesh.castShadow = true;
+            bunTopGroup.add(bunTopMesh);
+
+            // Sesame Seeds
+            const seedGeo = new THREE.ConeGeometry(0.06, 0.15, 6);
+            const seedMat = new THREE.MeshStandardMaterial({ color: 0xffdbac });
+            
+            for(let i=0; i<60; i++) {
+                const seed = new THREE.Mesh(seedGeo, seedMat);
+                
+                // Random spherical coordinates on top hemisphere
+                const phi = Math.acos( -1 + ( 2 * Math.random() ) ) / 2; // Keep to top
+                const theta = Math.sqrt( Math.PI * 60 * phi ) * phi; // Distribution
+                const r = 2.15; // Slightly inside the radius so they stick out
+
+                seed.position.x = r * Math.sin(phi) * Math.cos(theta);
+                seed.position.y = (r * 0.8) * Math.cos(phi); // Scale Y match bun
+                seed.position.z = r * Math.sin(phi) * Math.sin(theta);
+                
+                seed.lookAt(0, 2, 0); // Point roughly outwards
+                bunTopGroup.add(seed);
+            }
+
+            stackY += 0.1; // Gap
+            addIngredient(bunTopGroup, 1.0, stackY);
+        }
+
+        function addIngredient(mesh, height, yPos) {
+            // Start high up and invisible
+            mesh.position.y = CONFIG.dropHeight;
+            mesh.visible = false; 
+            
+            scene.add(mesh);
+            
+            // Calculate final resting position based on yPos passed in
+            // yPos is where the *bottom* of the mesh sits?
+            // Let's center it.
+            const target = yPos + height/2;
+
+            ingredients.push({
+                mesh: mesh,
+                targetY: target,
+                currentY: CONFIG.dropHeight,
+                velocity: 0,
+                isActive: false,
+                hasLanded: false
+            });
+        }
+
+        function resetAnimation() {
+            // Reset all to top
+            currentDropIndex = 0;
+            timer = 0;
+            ingredients.forEach(item => {
+                item.currentY = CONFIG.dropHeight;
+                item.velocity = 0;
+                item.isActive = false;
+                item.mesh.visible = false;
+                item.mesh.position.y = CONFIG.dropHeight;
+                item.hasLanded = false;
+            });
+        }
+
+        // --- Physics & Animation ---
+        function animate(time) {
+            requestAnimationFrame(animate);
+            controls.update();
+
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            // 1. Trigger drops
+            if (currentDropIndex < ingredients.length) {
+                if (timer > CONFIG.interval) {
+                    const item = ingredients[currentDropIndex];
+                    item.isActive = true;
+                    item.mesh.visible = true;
+                    currentDropIndex++;
+                    timer = 0;
+                } else {
+                    timer += deltaTime || 16;
+                }
+            }
+
+            // 2. Physics Update (Spring/Bounce)
+            ingredients.forEach(item => {
+                if (!item.isActive) return;
+
+                // Simple Spring Physics
+                // F = -k(x - target) - dv
+                const displacement = item.currentY - item.targetY;
+                const force = -CONFIG.springStrength * displacement;
+                const dampingForce = -CONFIG.damping * item.velocity;
+                
+                const acceleration = force + dampingForce;
+                
+                item.velocity += acceleration;
+                item.currentY += item.velocity;
+
+                // Apply to mesh
+                item.mesh.position.y = item.currentY;
+
+                // Optional: Rotate while falling
+                if (displacement > 2) {
+                    item.mesh.rotation.y += 0.05;
+                } else {
+                    // Snap rotation to 0 (or original) smoothly when landed
+                    // For cheese (diamond) we need to keep the 45 deg
+                    if(item.mesh.geometry && item.mesh.geometry.type === "BoxGeometry") {
+                         // Keep cheese rotation
+                    } else {
+                        item.mesh.rotation.y *= 0.9;
+                    }
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Start
+        init();
+        // Start animation immediately
+        resetAnimation(); 
+
+    </script>
+</body>
+</html>

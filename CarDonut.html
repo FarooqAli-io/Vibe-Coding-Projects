@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Drifting Donut Simulation</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; }
+        canvas { display: block; }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-family: sans-serif;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 1px 1px 2px black;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">Drifting Donut Simulation</div>
+    <!-- Load Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- Configuration ---
+        const CONFIG = {
+            donutRadius: 15,
+            speed: 2.5,
+            driftAngle: Math.PI / 6, // 30 degrees counter-steer
+            smokeRate: 2, // Particles per frame
+        };
+
+        // --- Variables ---
+        let scene, camera, renderer;
+        let carContainer, carBody, wheels = [];
+        let smokeParticles = [];
+        let lastTime = 0;
+        
+        // --- Init ---
+        function init() {
+            // 1. Setup Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa0a0a0);
+            scene.fog = new THREE.Fog(0xa0a0a0, 20, 100);
+
+            // 2. Setup Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 20, 35);
+            camera.lookAt(0, 0, 0);
+
+            // 3. Setup Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            // 4. Lighting
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444);
+            hemiLight.position.set(0, 20, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff);
+            dirLight.position.set(-10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.top = 20;
+            dirLight.shadow.camera.bottom = -20;
+            dirLight.shadow.camera.left = -20;
+            dirLight.shadow.camera.right = 20;
+            scene.add(dirLight);
+
+            // 5. Environment (Asphalt)
+            const groundMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(200, 200),
+                new THREE.MeshPhongMaterial({ color: 0x333333, depthWrite: false })
+            );
+            groundMesh.rotation.x = -Math.PI / 2;
+            groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
+
+            // Grid helper
+            const grid = new THREE.GridHelper(200, 40, 0x000000, 0x000000);
+            grid.material.opacity = 0.2;
+            grid.material.transparent = true;
+            scene.add(grid);
+
+            // Skid Marks (Static Ring for effect)
+            const ringGeo = new THREE.RingGeometry(CONFIG.donutRadius - 1.5, CONFIG.donutRadius + 1.5, 64);
+            const ringMat = new THREE.MeshBasicMaterial({ 
+                color: 0x111111, 
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.6
+            });
+            const skidMarks = new THREE.Mesh(ringGeo, ringMat);
+            skidMarks.rotation.x = -Math.PI / 2;
+            skidMarks.position.y = 0.02; // Just above ground
+            scene.add(skidMarks);
+
+            // 6. Build Car
+            buildCar();
+
+            // 7. Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+
+            // 8. Start Loop
+            requestAnimationFrame(animate);
+        }
+
+        function buildCar() {
+            carContainer = new THREE.Group();
+            scene.add(carContainer);
+
+            // Materials
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0xff0000, flatShading: true });
+            const cabinMat = new THREE.MeshPhongMaterial({ color: 0x333333 });
+            const wheelMat = new THREE.MeshPhongMaterial({ color: 0x111111 });
+
+            // Main Body (Chassis)
+            const chassisGeo = new THREE.BoxGeometry(2, 0.5, 4);
+            carBody = new THREE.Mesh(chassisGeo, bodyMat);
+            carBody.position.y = 0.5;
+            carBody.castShadow = true;
+            carContainer.add(carBody);
+
+            // Cabin
+            const cabinGeo = new THREE.BoxGeometry(1.8, 0.4, 2);
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(0, 0.5, -0.2); // Relative to carBody
+            cabin.castShadow = true;
+            carBody.add(cabin);
+
+            // Spoiler
+            const spoilerGeo = new THREE.BoxGeometry(1.8, 0.1, 0.5);
+            const spoiler = new THREE.Mesh(spoilerGeo, bodyMat);
+            spoiler.position.set(0, 0.6, 1.8);
+            carBody.add(spoiler);
+
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.4, 24);
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const wheelPositions = [
+                { x: -1.1, z: 1.2 }, // Rear Left
+                { x: 1.1, z: 1.2 },  // Rear Right
+                { x: -1.1, z: -1.2 }, // Front Left
+                { x: 1.1, z: -1.2 }   // Front Right
+            ];
+
+            wheelPositions.forEach((pos, index) => {
+                const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                wheel.position.set(pos.x, 0.35, pos.z);
+                wheel.castShadow = true;
+                carContainer.add(wheel);
+                wheels.push(wheel);
+            });
+        }
+
+        // --- Particle System (Smoke) ---
+        function createSmoke(x, z) {
+            const smokeGeo = new THREE.SphereGeometry(0.1, 4, 4); // Low poly spheres
+            const smokeMat = new THREE.MeshBasicMaterial({
+                color: 0xeeeeee,
+                transparent: true,
+                opacity: 0.6
+            });
+            const particle = new THREE.Mesh(smokeGeo, smokeMat);
+            
+            // Randomize position slightly around the tire
+            particle.position.set(
+                x + (Math.random() - 0.5) * 0.5, 
+                0.2, 
+                z + (Math.random() - 0.5) * 0.5
+            );
+            
+            scene.add(particle);
+            
+            smokeParticles.push({
+                mesh: particle,
+                life: 1.0, // 100% life
+                velocity: new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.05, (Math.random() - 0.5) * 0.1)
+            });
+        }
+
+        function updateSmoke() {
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const p = smokeParticles[i];
+                
+                // Move
+                p.mesh.position.add(p.velocity);
+                
+                // Grow
+                const scale = 1 + (1.0 - p.life) * 5;
+                p.mesh.scale.set(scale, scale, scale);
+                
+                // Fade
+                p.life -= 0.015;
+                p.mesh.material.opacity = p.life * 0.4;
+
+                // Kill
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose(); // Cleanup memory
+                    p.mesh.material.dispose();
+                    smokeParticles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- Animation Loop ---
+        function animate(time) {
+            requestAnimationFrame(animate);
+
+            // Convert to seconds
+            time *= 0.001; 
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            // 1. Calculate Car Position (Circular Motion)
+            // Use negative time for counter-clockwise
+            const angle = -time * CONFIG.speed; 
+            
+            const x = Math.cos(angle) * CONFIG.donutRadius;
+            const z = Math.sin(angle) * CONFIG.donutRadius;
+
+            // Move the container
+            carContainer.position.set(x, 0, z);
+
+            // 2. Calculate Car Rotation
+            // Normal tangent rotation + drift offset
+            // Tangent of circle: angle + PI
+            // Drift offset: The car points 'inward' relative to the tangent
+            carContainer.rotation.y = angle + Math.PI - CONFIG.driftAngle;
+
+            // 3. Wheel Animation
+            // Rotate wheels to simulate rolling
+            wheels.forEach(w => w.rotation.x = -time * 10);
+            
+            // Counter-steer Front Wheels
+            // Front wheels should point towards direction of travel, not car body direction
+            const steerAngle = CONFIG.driftAngle * 1.5; 
+            wheels[2].rotation.y = steerAngle; // Front Left
+            wheels[3].rotation.y = steerAngle; // Front Right
+
+            // 4. Generate Smoke at Rear Wheels
+            // Calculate world position of rear wheels for smoke spawn point
+            const rearLeft = new THREE.Vector3(-1.1, 0, 1.2);
+            const rearRight = new THREE.Vector3(1.1, 0, 1.2);
+            
+            // Apply car's transformation to find world coordinates
+            rearLeft.applyMatrix4(carContainer.matrixWorld);
+            rearRight.applyMatrix4(carContainer.matrixWorld);
+
+            // Spawn particles
+            for(let i=0; i<CONFIG.smokeRate; i++) {
+                createSmoke(rearLeft.x, rearLeft.z);
+                createSmoke(rearRight.x, rearRight.z);
+            }
+
+            updateSmoke();
+
+            // 5. Camera Follow
+            // Smoothly interpolate camera to follow the car, looking at the center
+            const camOffset = new THREE.Vector3(0, 15, 30);
+            // Rotate offset based on time to keep camera outside the drift circle
+            camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle + Math.PI/2);
+            
+            camera.position.lerp(new THREE.Vector3(x + camOffset.x, 15, z + camOffset.z), 0.1);
+            camera.lookAt(carContainer.position);
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>

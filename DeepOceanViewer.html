@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌊 Deep Ocean Explorer</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #000a1a;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+            color: white;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+        }
+
+        #ui-layer {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* ── Loading ── */
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            background: #000a1a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            transition: opacity 1s ease;
+        }
+        .loading-screen.out { opacity: 0; pointer-events: none; }
+
+        .sonar {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 2px solid rgba(0,220,255,0.5);
+            position: relative;
+            margin-bottom: 28px;
+            animation: sonarPing 1.5s ease-out infinite;
+        }
+        .sonar::before, .sonar::after {
+            content: '';
+            position: absolute;
+            inset: -15px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(0,220,255,0.2);
+            animation: sonarPing 1.5s ease-out infinite;
+        }
+        .sonar::after { animation-delay: 0.5s; inset: -28px; }
+
+        @keyframes sonarPing {
+            0% { transform: scale(0.8); opacity: 1; }
+            100% { transform: scale(1.4); opacity: 0; }
+        }
+
+        .sonar-dot {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: #00dcff;
+            box-shadow: 0 0 20px #00dcff;
+        }
+
+        .loading-text {
+            font-size: 0.75rem;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            color: rgba(0,220,255,0.6);
+            animation: blink 1.5s ease-in-out infinite;
+        }
+        @keyframes blink { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+        /* ── Header ── */
+        .header {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,8,25,0.9), transparent);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-icon {
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #00ffcc, #0066ff, #000a30);
+            box-shadow: 0 0 25px rgba(0,220,255,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            animation: iconPulse 3s ease-in-out infinite;
+        }
+        @keyframes iconPulse {
+            0%,100% { box-shadow: 0 0 25px rgba(0,220,255,0.7); }
+            50% { box-shadow: 0 0 45px rgba(0,255,200,0.9), 0 0 70px rgba(0,150,255,0.4); }
+        }
+
+        .logo-text h1 {
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #00ffcc, #00aaff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .logo-text p {
+            font-size: 0.6rem;
+            color: rgba(0,220,255,0.4);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        .header-badges {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: rgba(0,30,60,0.7);
+            border: 1px solid rgba(0,180,255,0.2);
+            border-radius: 20px;
+            padding: 5px 14px;
+            font-size: 0.7rem;
+            color: rgba(0,220,255,0.7);
+            backdrop-filter: blur(10px);
+        }
+        .badge span { color: #00ffcc; font-weight: 700; }
+
+        /* ── Depth Meter ── */
+        .depth-meter {
+            position: absolute;
+            left: 28px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: all;
+        }
+
+        .depth-label {
+            font-size: 0.6rem;
+            letter-spacing: 3px;
+            color: rgba(0,220,255,0.4);
+            text-transform: uppercase;
+        }
+
+        .depth-bar-wrap {
+            width: 6px;
+            height: 200px;
+            background: rgba(0,50,100,0.4);
+            border: 1px solid rgba(0,180,255,0.15);
+            border-radius: 3px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .depth-bar-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            border-radius: 3px;
+            transition: height 0.5s ease;
+            background: linear-gradient(to top, #00ffcc, #0066ff, #000a60);
+        }
+
+        .depth-zones {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .zone-chip {
+            background: rgba(0,20,50,0.6);
+            border: 1px solid rgba(0,180,255,0.1);
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-size: 0.62rem;
+            color: rgba(0,200,255,0.5);
+            text-align: center;
+            cursor: pointer;
+            pointer-events: all;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        .zone-chip:hover, .zone-chip.active {
+            background: rgba(0,100,180,0.3);
+            border-color: rgba(0,220,255,0.4);
+            color: #00ffcc;
+        }
+
+        .depth-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #00ffcc;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+        .depth-unit {
+            font-size: 0.58rem;
+            color: rgba(0,220,255,0.4);
+            letter-spacing: 2px;
+        }
+
+        /* ── Control Panel ── */
+        .control-panel {
+            position: absolute;
+            right: 28px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: all;
+            width: 200px;
+        }
+
+        .panel-section-title {
+            font-size: 0.6rem;
+            letter-spacing: 3px;
+            color: rgba(0,180,255,0.4);
+            text-transform: uppercase;
+            padding-left: 4px;
+            margin-top: 4px;
+        }
+
+        .ctrl-btn {
+            background: rgba(0,20,50,0.7);
+            border: 1px solid rgba(0,180,255,0.15);
+            border-radius: 12px;
+            padding: 10px 14px;
+            color: rgba(255,255,255,0.7);
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.3s;
+            backdrop-filter: blur(15px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .ctrl-btn:hover {
+            background: rgba(0,80,150,0.4);
+            border-color: rgba(0,220,255,0.4);
+            color: #00ffcc;
+            transform: translateX(-4px);
+        }
+        .ctrl-btn.on {
+            background: rgba(0,180,255,0.15);
+            border-color: rgba(0,220,255,0.5);
+            color: #00ffcc;
+        }
+
+        .slider-box {
+            background: rgba(0,20,50,0.7);
+            border: 1px solid rgba(0,180,255,0.15);
+            border-radius: 12px;
+            padding: 12px 14px;
+            backdrop-filter: blur(15px);
+        }
+        .slider-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.68rem;
+            color: rgba(0,200,255,0.5);
+            margin-bottom: 8px;
+        }
+        .slider-row span { color: #00ffcc; font-weight: 700; }
+
+        input[type=range] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 3px;
+            background: rgba(0,100,200,0.3);
+            border-radius: 2px;
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: #00ffcc;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0,255,200,0.8);
+        }
+
+        /* ── Creature Info Card ── */
+        .info-card {
+            position: absolute;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 340px;
+            background: rgba(0,10,30,0.88);
+            border: 1px solid rgba(0,180,255,0.2);
+            border-radius: 18px;
+            padding: 20px 22px;
+            backdrop-filter: blur(20px);
+            transition: all 0.4s ease;
+            pointer-events: all;
+            box-shadow: 0 0 40px rgba(0,100,255,0.15);
+        }
+        .info-card.hidden {
+            opacity: 0;
+            transform: translateX(-50%) translateY(20px);
+            pointer-events: none;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .card-icon {
+            font-size: 2.2rem;
+            line-height: 1;
+        }
+
+        .card-title { font-size: 1.1rem; font-weight: 700; color: #00ffcc; }
+        .card-sub {
+            font-size: 0.65rem;
+            color: rgba(0,200,255,0.5);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .card-close {
+            margin-left: auto;
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.3);
+            font-size: 1.2rem;
+            cursor: pointer;
+            pointer-events: all;
+            transition: color 0.2s;
+        }
+        .card-close:hover { color: #00ffcc; }
+
+        .card-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .c-stat {
+            background: rgba(0,50,100,0.3);
+            border-radius: 10px;
+            padding: 8px;
+            text-align: center;
+        }
+        .c-stat-label {
+            font-size: 0.58rem;
+            color: rgba(0,200,255,0.4);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 3px;
+        }
+        .c-stat-val {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .card-desc {
+            font-size: 0.73rem;
+            color: rgba(255,255,255,0.4);
+            line-height: 1.7;
+            border-top: 1px solid rgba(0,180,255,0.1);
+            padding-top: 12px;
+        }
+
+        /* ── Bottom Nav ── */
+        .bottom-nav {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            padding: 16px 28px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(to top, rgba(0,5,20,0.95), transparent);
+        }
+
+        .creature-chip {
+            background: rgba(0,20,50,0.7);
+            border: 1px solid rgba(0,180,255,0.12);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 0.7rem;
+            color: rgba(0,200,255,0.55);
+            cursor: pointer;
+            pointer-events: all;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            backdrop-filter: blur(10px);
+        }
+        .creature-chip:hover {
+            background: rgba(0,80,150,0.35);
+            color: #00ffcc;
+            transform: translateY(-3px);
+            border-color: rgba(0,220,255,0.3);
+        }
+        .creature-chip.active {
+            background: rgba(0,180,255,0.15);
+            border-color: rgba(0,220,255,0.5);
+            color: #00ffcc;
+        }
+
+        /* ── Sonar Ping Overlay ── */
+        .sonar-overlay {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .ping-ring {
+            position: absolute;
+            top: 50%; left: 50%;
+            border-radius: 50%;
+            border: 1.5px solid rgba(0,220,255,0.4);
+            transform: translate(-50%, -50%);
+            animation: pingExpand 3s ease-out infinite;
+        }
+        .ping-ring:nth-child(2) { animation-delay: 1s; }
+        .ping-ring:nth-child(3) { animation-delay: 2s; }
+
+        @keyframes pingExpand {
+            0% { width: 0; height: 0; opacity: 0.8; }
+            100% { width: 500px; height: 500px; opacity: 0; }
+        }
+
+        /* ── Crosshair ── */
+        .crosshair {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px; height: 30px;
+            pointer-events: none;
+        }
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(0,220,255,0.4);
+        }
+        .crosshair::before {
+            width: 1px; height: 100%;
+            left: 50%; top: 0;
+        }
+        .crosshair::after {
+            height: 1px; width: 100%;
+            top: 50%; left: 0;
+        }
+
+        /* ── Scan Line ── */
+        .scan-line {
+            position: absolute;
+            left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(to right,
+                transparent, rgba(0,220,255,0.3), transparent);
+            animation: scanDown 6s linear infinite;
+            pointer-events: none;
+        }
+        @keyframes scanDown {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* ── Bioluminescence Toggle ── */
+        .bio-glow {
+            animation: bioFlicker 4s ease-in-out infinite;
+        }
+        @keyframes bioFlicker {
+            0%,100% { filter: brightness(1); }
+            50% { filter: brightness(1.3) saturate(1.5); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="ui-layer"></div>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── Creature Data ──────────────────────────────────────────────
+const CREATURES = [
+    {
+        id: 'whale',
+        name: 'Blue Whale',
+        emoji: '🐋',
+        type: 'Marine Mammal',
+        zone: 'Sunlight Zone',
+        depth: '0–200m',
+        size: '30m',
+        speed: '20 km/h',
+        status: 'Endangered',
+        color: 0x3366aa,
+        desc: 'The largest animal ever known to live on Earth, reaching up to 33m. Its heart alone is the size of a small car.',
+        count: 4
+    },
+    {
+        id: 'shark',
+        name: 'Great White Shark',
+        emoji: '🦈',
+        type: 'Apex Predator',
+        zone: 'Twilight Zone',
+        depth: '0–1200m',
+        size: '6m',
+        speed: '56 km/h',
+        status: 'Vulnerable',
+        color: 0x778899,
+        desc: 'The ocean\'s apex predator with 300 serrated teeth. Can detect one drop of blood in 100 liters of water.',
+        count: 6
+    },
+    {
+        id: 'jellyfish',
+        name: 'Moon Jellyfish',
+        emoji: '🪼',
+        type: 'Cnidarian',
+        zone: 'Sunlight Zone',
+        depth: '0–200m',
+        size: '40cm',
+        speed: '0.5 km/h',
+        status: 'Least Concern',
+        color: 0xaaddff,
+        desc: 'Nearly 95% water with no brain, heart, or bones. They have survived 5 mass extinction events on Earth.',
+        count: 15
+    },
+    {
+        id: 'octopus',
+        name: 'Giant Octopus',
+        emoji: '🐙',
+        type: 'Cephalopod',
+        zone: 'Midnight Zone',
+        depth: '200–1000m',
+        size: '5m',
+        speed: '40 km/h',
+        status: 'Least Concern',
+        color: 0xaa4422,
+        desc: 'Three hearts, blue blood, and nine brains. Masters of camouflage that can change color in milliseconds.',
+        count: 8
+    },
+    {
+        id: 'anglerfish',
+        name: 'Anglerfish',
+        emoji: '🐟',
+        type: 'Deep Sea Fish',
+        zone: 'Midnight Zone',
+        depth: '1000–4000m',
+        size: '45cm',
+        speed: '8 km/h',
+        status: 'Least Concern',
+        color: 0x334422,
+        desc: 'Uses a bioluminescent lure to attract prey in complete darkness. One of the ocean\'s most terrifying hunters.',
+        count: 10
+    },
+    {
+        id: 'turtle',
+        name: 'Sea Turtle',
+        emoji: '🐢',
+        type: 'Marine Reptile',
+        zone: 'Sunlight Zone',
+        depth: '0–300m',
+        size: '1.5m',
+        speed: '35 km/h',
+        status: 'Endangered',
+        color: 0x226633,
+        desc: 'Ancient mariners that have existed for 110 million years. Navigate thousands of miles using Earth\'s magnetic field.',
+        count: 5
+    },
+];
+
+const ZONES = [
+    { name: 'Sunlight Zone', depth: '0–200m', color: '#00aaff', fill: 15 },
+    { name: 'Twilight Zone', depth: '200–1000m', color: '#0044aa', fill: 45 },
+    { name: 'Midnight Zone', depth: '1000–4000m', color: '#001144', fill: 75 },
+    { name: 'Abyssal Zone', depth: '4000m+', color: '#000520', fill: 100 },
+];
+
+// ── Ocean Scene ────────────────────────────────────────────────
+class OceanScene {
+    constructor(container) {
+        this.container = container;
+        this.clock = new THREE.Clock();
+        this.time = 0;
+        this.speedMult = 1;
+        this.paused = false;
+        this.biolumOn = true;
+        this.bubblesOn = true;
+        this.meshGroups = {};
+        this.bubbles = [];
+        this.onHover = null;
+        this.onClick = null;
+        this.mouse = new THREE.Vector2();
+        this.raycaster = new THREE.Raycaster();
+        this.clickables = [];
+        this.depthTarget = 0;
+        this.currentDepth = 0;
+        this.cameraAngle = 0;
+        this.cameraY = 0;
+        this.isDragging = false;
+        this.init();
+    }
+
+    init() {
+        const W = this.container.clientWidth;
+        const H = this.container.clientHeight;
+
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.FogExp2(0x000d2e, 0.018);
+
+        this.camera = new THREE.PerspectiveCamera(65, W / H, 0.1, 500);
+        this.camera.position.set(0, 0, 40);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        this.renderer.setSize(W, H);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setClearColor(0x000d2e);
+        this.container.appendChild(this.renderer.domElement);
+
+        // Lighting
+        this.ambientLight = new THREE.AmbientLight(0x003366, 0.8);
+        this.scene.add(this.ambientLight);
+
+        // Sunray light from above
+        const sunLight = new THREE.DirectionalLight(0x0088ff, 1.2);
+        sunLight.position.set(0, 100, 0);
+        this.scene.add(sunLight);
+
+        // Secondary fill
+        const fillLight = new THREE.PointLight(0x00ffaa, 0.5, 80);
+        fillLight.position.set(-20, 10, 0);
+        this.scene.add(fillLight);
+        this.fillLight = fillLight;
+
+        this.buildScene();
+        this.bindEvents();
+        this.animate();
+    }
+
+    // ── Scene Builder ──
+    buildScene() {
+        this.buildWaterSurface();
+        this.buildVolumetricRays();
+        this.buildCoral();
+        this.buildSeaFloor();
+        this.buildParticles();
+        this.buildCreatures();
+        this.buildBubbles();
+        this.buildBioParticles();
+    }
+
+    buildWaterSurface() {
+        const geo = new THREE.PlaneGeometry(200, 200, 40, 40);
+        const mat = new THREE.MeshPhongMaterial({
+            color: 0x0066cc,
+            transparent: true,
+            opacity: 0.35,
+            side: THREE.DoubleSide,
+            shininess: 200,
+            specular: 0x00aaff,
+        });
+        const surface = new THREE.Mesh(geo, mat);
+        surface.rotation.x = -Math.PI / 2;
+        surface.position.y = 25;
+        this.scene.add(surface);
+        this.waterSurface = surface;
+    }
+
+    buildVolumetricRays() {
+        this.rays = [];
+        for (let i = 0; i < 12; i++) {
+            const geo = new THREE.CylinderGeometry(0.1, 3, 60, 8, 1, true);
+            const mat = new THREE.MeshBasicMaterial({
+                color: 0x0088ff,
+                transparent: true,
+                opacity: 0.025 + Math.random() * 0.03,
+                side: THREE.DoubleSide,
+            });
+            const ray = new THREE.Mesh(geo, mat);
+            ray.position.set(
+                (Math.random() - 0.5) * 60,
+                -5,
+                (Math.random() - 0.5) * 40
+            );
+            ray.rotation.z = (Math.random() - 0.5) * 0.3;
+            this.scene.add(ray);
+            this.rays.push({ mesh: ray, baseOpacity: mat.opacity, phase: Math.random() * Math.PI * 2 });
+        }
+    }
+
+    buildCoral() {
+        this.corals = [];
+        const coralColors = [0xff4488, 0xff8800, 0xffcc00, 0x00ffaa, 0xff2244, 0xaa44ff];
+
+        for (let i = 0; i < 35; i++) {
+            const group = new THREE.Group();
+            const color = coralColors[Math.floor(Math.random() * coralColors.length)];
+            const type = Math.floor(Math.random() * 3);
+
+            if (type === 0) {
+                // Branch coral
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.1, 0.25, 2 + Math.random() * 3, 6),
+                    new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.3 })
+                );
+                group.add(trunk);
+                for (let b = 0; b < 4 + Math.floor(Math.random() * 5); b++) {
+                    const branch = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.05, 0.12, 1 + Math.random() * 1.5, 5),
+                        new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.4 })
+                    );
+                    branch.position.set(
+                        (Math.random() - 0.5) * 1.5,
+                        0.5 + Math.random() * 1.5,
+                        (Math.random() - 0.5) * 1.5
+                    );
+                    branch.rotation.set(
+                        (Math.random() - 0.5) * 1.2,
+                        Math.random() * Math.PI * 2,
+                        (Math.random() - 0.5) * 1.2
+                    );
+                    group.add(branch);
+                }
+            } else if (type === 1) {
+                // Dome coral
+                const dome = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.5 + Math.random() * 1, 10, 8),
+                    new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.25, wireframe: false })
+                );
+                dome.scale.y = 0.5 + Math.random() * 0.5;
+                group.add(dome);
+            } else {
+                // Tube/anemone coral
+                for (let t = 0; t < 5 + Math.floor(Math.random() * 6); t++) {
+                    const tube = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.08, 0.05, 1 + Math.random() * 2, 5),
+                        new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.5 })
+                    );
+                    tube.position.set(
+                        (Math.random() - 0.5) * 1.5,
+                        (1 + Math.random() * 2) / 2,
+                        (Math.random() - 0.5) * 1.5
+                    );
+                    tube.rotation.set(
+                        (Math.random() - 0.5) * 0.5,
+                        Math.random() * Math.PI * 2,
+                        (Math.random() - 0.5) * 0.5
+                    );
+                    group.add(tube);
+                }
+            }
+
+            const x = (Math.random() - 0.5) * 120;
+            const z = (Math.random() - 0.5) * 80;
+            group.position.set(x, -22 + Math.random() * 0.5, z);
+            group.rotation.y = Math.random() * Math.PI * 2;
+            group.scale.setScalar(0.4 + Math.random() * 1.2);
+            this.scene.add(group);
+            this.corals.push({ group, phase: Math.random() * Math.PI * 2 });
+        }
+    }
+
+    buildSeaFloor() {
+        // Main floor
+        const floorGeo = new THREE.PlaneGeometry(200, 200, 60, 60);
+        const posAttr = floorGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            posAttr.setZ(i, posAttr.getZ(i) + (Math.random() - 0.5) * 1.5);
+        }
+        floorGeo.computeVertexNormals();
+
+        const floorMat = new THREE.MeshPhongMaterial({
+            color: 0x1a3311,
+            specular: 0x002200,
+            shininess: 5,
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -23;
+        this.scene.add(floor);
+
+        // Sand patches
+        for (let i = 0; i < 20; i++) {
+            const sandGeo = new THREE.CircleGeometry(2 + Math.random() * 6, 8);
+            const sandMat = new THREE.MeshPhongMaterial({ color: 0x998855, transparent: true, opacity: 0.7 });
+            const sand = new THREE.Mesh(sandGeo, sandMat);
+            sand.rotation.x = -Math.PI / 2;
+            sand.position.set(
+                (Math.random() - 0.5) * 100,
+                -22.9,
+                (Math.random() - 0.5) * 80
+            );
+            this.scene.add(sand);
+        }
+
+        // Rocks
+        for (let i = 0; i < 25; i++) {
+            const geo = new THREE.DodecahedronGeometry(0.5 + Math.random() * 2, 0);
+            const mat = new THREE.MeshPhongMaterial({ color: 0x445544, specular: 0x223322, shininess: 10 });
+            const rock = new THREE.Mesh(geo, mat);
+            rock.position.set(
+                (Math.random() - 0.5) * 110,
+                -22 + Math.random() * 0.5,
+                (Math.random() - 0.5) * 70
+            );
+            rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+            rock.scale.setScalar(0.5 + Math.random() * 1.5);
+            this.scene.add(rock);
+        }
+    }
+
+    buildParticles() {
+        // Floating ocean particles (plankton/debris)
+        const geo = new THREE.BufferGeometry();
+        const count = 3000;
+        const pos = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+
+        for (let i = 0; i < count; i++) {
+            pos[i * 3]     = (Math.random() - 0.5) * 120;
+            pos[i * 3 + 1] = (Math.random() - 0.5) * 60;
+            pos[i * 3 + 2] = (Math.random() - 0.5) * 80;
+
+            const t = Math.random();
+            col[i * 3]     = t * 0.1;
+            col[i * 3 + 1] = 0.3 + t * 0.5;
+            col[i * 3 + 2] = 0.5 + t * 0.5;
+        }
+
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+        const mat = new THREE.PointsMaterial({
+            size: 0.15,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.6,
+            sizeAttenuation: true,
+        });
+
+        this.particles = new THREE.Points(geo, mat);
+        this.scene.add(this.particles);
+    }
+
+    buildBioParticles() {
+        // Bioluminescent glowing particles
+        const geo = new THREE.BufferGeometry();
+        const count = 200;
+        const pos = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+        const sizes = new Float32Array(count);
+
+        const bioColors = [
+            [0, 1, 0.8], [0, 0.5, 1], [0.5, 0, 1], [0, 1, 0.4]
+        ];
+
+        for (let i = 0; i < count; i++) {
+            pos[i * 3]     = (Math.random() - 0.5) * 100;
+            pos[i * 3 + 1] = -20 + Math.random() * 40;
+            pos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+
+            const c = bioColors[Math.floor(Math.random() * bioColors.length)];
+            col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+            sizes[i] = 0.3 + Math.random() * 0.8;
+        }
+
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+        const mat = new THREE.PointsMaterial({
+            size: 0.4,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.85,
+        });
+
+        this.bioParticles = new THREE.Points(geo, mat);
+        this.scene.add(this.bioParticles);
+        this.bioParticlesData = [];
+        for (let i = 0; i < count; i++) {
+            this.bioParticlesData.push({
+                vx: (Math.random() - 0.5) * 0.02,
+                vy: (Math.random() - 0.5) * 0.02,
+                vz: (Math.random() - 0.5) * 0.02,
+                phase: Math.random() * Math.PI * 2,
+            });
+        }
+    }
+
+    createFishShape(color, scale = 1) {
+        const group = new THREE.Group();
+
+        // Body
+        const bodyGeo = new THREE.SphereGeometry(0.5 * scale, 10, 8);
+        bodyGeo.scale(1.8, 0.8, 0.8);
+        const mat = new THREE.MeshPhongMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: 0.15,
+            shininess: 80,
+            specular: 0xffffff,
+        });
+        const body = new THREE.Mesh(bodyGeo, mat);
+        group.add(body);
+
+        // Tail
+        const tailGeo = new THREE.ConeGeometry(0.35 * scale, 0.7 * scale, 4);
+        tailGeo.rotateZ(-Math.PI / 2);
+        const tail = new THREE.Mesh(tailGeo, mat);
+        tail.position.x = -0.9 * scale;
+        group.add(tail);
+
+        // Dorsal fin
+        const dorGeo = new THREE.ConeGeometry(0.2 * scale, 0.5 * scale, 3);
+        const dorsal = new THREE.Mesh(dorGeo, mat);
+        dorsal.position.set(0.1 * scale, 0.55 * scale, 0);
+        dorsal.rotation.z = 0.3;
+        group.add(dorsal);
+
+        // Eye
+        const eyeGeo = new THREE.SphereGeometry(0.08 * scale, 6, 6);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        const eye = new THREE.Mesh(eyeGeo, eyeMat);
+        eye.position.set(0.7 * scale, 0.1 * scale, 0.35 * scale);
+        group.add(eye);
+
+        return group;
+    }
+
+    createWhaleShape(color) {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshPhongMaterial({ color, shininess: 40, specular: 0x224466 });
+
+        // Body
+        const bodyGeo = new THREE.SphereGeometry(1.5, 16, 12);
+        bodyGeo.scale(3.5, 1, 1.2);
+        group.add(new THREE.Mesh(bodyGeo, mat));
+
+        // Tail fluke
+        const tail = new THREE.Mesh(
+            new THREE.SphereGeometry(0.8, 8, 6),
+            mat
+        );
+        tail.scale.set(0.3, 1.2, 1);
+        tail.position.set(-5.5, 0.3, 0);
+        group.add(tail);
+
+        // Pectoral fins
+        [-1, 1].forEach(side => {
+            const fin = new THREE.Mesh(
+                new THREE.ConeGeometry(0.4, 2.5, 4),
+                mat
+            );
+            fin.rotation.z = side * 1.2;
+            fin.position.set(1, -0.8, side * 1.3);
+            group.add(fin);
+        });
+
+        return group;
+    }
+
+    createSharkShape(color) {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshPhongMaterial({ color, shininess: 60, specular: 0x445566 });
+
+        // Body
+        const bodyGeo = new THREE.SphereGeometry(0.7, 12, 10);
+        bodyGeo.scale(4, 0.9, 0.9);
+        group.add(new THREE.Mesh(bodyGeo, mat));
+
+        // Dorsal fin
+        const dorsalGeo = new THREE.ConeGeometry(0.4, 1.2, 3);
+        const dorsal = new THREE.Mesh(dorsalGeo, mat);
+        dorsal.position.set(0.5, 1, 0);
+        group.add(dorsal);
+
+        // Tail
+        const tailGeo = new THREE.ConeGeometry(0.5, 1.8, 4);
+        tailGeo.rotateZ(-Math.PI / 2);
+        const tail = new THREE.Mesh(tailGeo, mat);
+        tail.position.set(-3, 0.3, 0);
+        group.add(tail);
+
+        // Side fins
+        [-1, 1].forEach(s => {
+            const finGeo = new THREE.ConeGeometry(0.3, 1.5, 3);
+            const fin = new THREE.Mesh(finGeo, mat);
+            fin.rotation.z = s * 1.4;
+            fin.position.set(0.5, -0.4, s * 0.8);
+            group.add(fin);
+        });
+
+        return group;
+    }
+
+    createJellyfishShape(color) {
+        const group = new THREE.Group();
+
+        // Bell
+        const bellGeo = new THREE.SphereGeometry(0.7, 16, 12);
+        bellGeo.scale(1, 0.7, 1);
+        const mat = new THREE.MeshPhongMaterial({
+            color,
+            transparent: true,
+            opacity: 0.55,
+            emissive: color,
+            emissiveIntensity: 0.5,
+            side: THREE.DoubleSide,
+        });
+        group.add(new THREE.Mesh(bellGeo, mat));
+
+        // Tentacles
+        for (let i = 0; i < 12; i++) {
+            const angle = (i / 12) * Math.PI * 2;
+            const tentGeo = new THREE.CylinderGeometry(0.03, 0.01, 1.5 + Math.random() * 2, 3);
+            const tent = new THREE.Mesh(tentGeo, new THREE.MeshBasicMaterial({
+                color, transparent: true, opacity: 0.4
+            }));
+            tent.position.set(
+                Math.cos(angle) * 0.55,
+                -1.2 - Math.random() * 0.5,
+                Math.sin(angle) * 0.55
+            );
+            group.add(tent);
+        }
+
+        return group;
+    }
+
+    createOctopusShape(color) {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshPhongMaterial({
+            color, emissive: color, emissiveIntensity: 0.2, shininess: 30
+        });
+
+        // Head
+        const headGeo = new THREE.SphereGeometry(0.8, 12, 10);
+        headGeo.scale(1, 1.2, 1);
+        group.add(new THREE.Mesh(headGeo, mat));
+
+        // Tentacles
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            for (let j = 0; j < 4; j++) {
+                const seg = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.18 - j * 0.03, 6, 4),
+                    mat
+                );
+                const t = j / 3;
+                seg.position.set(
+                    Math.cos(angle) * (0.6 + j * 0.5),
+                    -0.4 - j * 0.3,
+                    Math.sin(angle) * (0.6 + j * 0.5)
+                );
+                group.add(seg);
+            }
+        }
+
+        // Eyes
+        [[-0.4, 0.2, 0.65], [0.4, 0.2, 0.65]].forEach(([x, y, z]) => {
+            const eye = new THREE.Mesh(
+                new THREE.SphereGeometry(0.12, 6, 6),
+                new THREE.MeshBasicMaterial({ color: 0xffff00 })
+            );
+            eye.position.set(x, y, z);
+            group.add(eye);
+        });
+
+        return group;
+    }
+
+    createAnglerShape(color) {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshPhongMaterial({ color, shininess: 20, specular: 0x112200 });
+
+        // Body
+        const bodyGeo = new THREE.SphereGeometry(0.6, 10, 8);
+        bodyGeo.scale(1.5, 1.2, 1);
+        group.add(new THREE.Mesh(bodyGeo, mat));
+
+        // Spine lure
+        const spineGeo = new THREE.CylinderGeometry(0.04, 0.02, 1.5, 4);
+        const spine = new THREE.Mesh(spineGeo, mat);
+        spine.position.set(0.8, 0.9, 0);
+        spine.rotation.z = 0.5;
+        group.add(spine);
+
+        // Lure bulb (bioluminescent)
+        const lureMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa });
+        const lure = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), lureMat);
+        lure.position.set(1.5, 1.5, 0);
+        group.add(lure);
+        this.anglerLure = lure;
+
+        // Teeth
+        for (let i = 0; i < 6; i++) {
+            const tooth = new THREE.Mesh(
+                new THREE.ConeGeometry(0.06, 0.25, 3),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            tooth.position.set(
+                0.6 + (Math.random() - 0.5) * 0.8,
+                -0.3,
+                (Math.random() - 0.5) * 0.5
+            );
+            tooth.rotation.z = Math.PI;
+            group.add(tooth);
+        }
+
+        return group;
+    }
+
+    createTurtleShape(color) {
+        const group = new THREE.Group();
+        const shellMat = new THREE.MeshPhongMaterial({ color, shininess: 60, specular: 0x224422 });
+        const skinMat = new THREE.MeshPhongMaterial({ color: 0x448844, shininess: 20 });
+
+        // Shell
+        const shellGeo = new THREE.SphereGeometry(0.8, 10, 8);
+        shellGeo.scale(1.2, 0.6, 1);
+        group.add(new THREE.Mesh(shellGeo, shellMat));
+
+        // Shell pattern
+        for (let i = 0; i < 7; i++) {
+            const hex = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.2, 0.2, 0.1, 6),
+                new THREE.MeshPhongMaterial({ color: 0x335533, shininess: 80 })
+            );
+            hex.position.set(
+                (Math.random() - 0.5) * 1.2,
+                0.5,
+                (Math.random() - 0.5) * 1.2
+            );
+            hex.rotation.x = Math.PI / 2;
+            group.add(hex);
+        }
+
+        // Head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), skinMat);
+        head.position.set(1.1, 0, 0);
+        group.add(head);
+
+        // Flippers
+        [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([xs,zs], idx) => {
+            const flip = new THREE.Mesh(
+                new THREE.SphereGeometry(0.3, 6, 4),
+                skinMat
+            );
+            flip.scale.set(1.5, 0.3, 0.7);
+            flip.position.set(xs * 0.3, -0.2, zs * 1);
+            flip.rotation.y = idx < 2 ? 0.4 : -0.4;
+            group.add(flip);
+        });
+
+        return group;
+    }
+
+    buildCreatures() {
+        CREATURES.forEach(creature => {
+            const meshes = [];
+            for (let i = 0; i < creature.count; i++) {
+                let group;
+                switch (creature.id) {
+                    case 'whale':    group = this.createWhaleShape(creature.color); break;
+                    case 'shark':   group = this.createSharkShape(creature.color); break;
+                    case 'jellyfish': group = this.createJellyfishShape(creature.color); break;
+                    case 'octopus': group = this.createOctopusShape(creature.color); break;
+                    case 'anglerfish': group = this.createAnglerShape(creature.color); break;
+                    case 'turtle':  group = this.createTurtleShape(creature.color); break;
+                    default:        group = this.createFishShape(creature.color, 0.8);
+                }
+
+                // Depth placement
+                let yRange;
+                switch (creature.id) {
+                    case 'jellyfish': case 'turtle': yRange = [-2, 15]; break;
+                    case 'whale': yRange = [5, 18]; break;
+                    case 'shark': yRange = [-5, 10]; break;
+                    case 'octopus': yRange = [-18, -8]; break;
+                    case 'anglerfish': yRange = [-20, -12]; break;
+                    default: yRange = [-10, 10];
+                }
+
+                group.position.set(
+                    (Math.random() - 0.5) * 100,
+                    yRange[0] + Math.random() * (yRange[1] - yRange[0]),
+                    (Math.random() - 0.5) * 70
+                );
+                group.rotation.y = Math.random() * Math.PI * 2;
+                group.userData = { creatureId: creature.id };
+
+                this.scene.add(group);
+
+                const speed = 0.02 + Math.random() * 0.06;
+                const radius = 10 + Math.random() * 25;
+                const centerX = (Math.random() - 0.5) * 60;
+                const centerZ = (Math.random() - 0.5) * 50;
+                const centerY = group.position.y;
+                const angle = Math.random() * Math.PI * 2;
+                const bob = Math.random() * 0.5;
+                const bobSpeed = 0.5 + Math.random() * 1.5;
+                const wobble = (Math.random() - 0.5) * 0.3;
+
+                meshes.push({
+                    group,
+                    speed,
+                    radius,
+                    centerX,
+                    centerZ,
+                    centerY,
+                    angle,
+                    bob,
+                    bobSpeed,
+                    wobble,
+                    phase: Math.random() * Math.PI * 2,
+                });
+
+                // Raycaster targets
+                group.traverse(child => {
+                    if (child.isMesh) {
+                        child.userData = { creatureId: creature.id };
+                        this.clickables.push(child);
+                    }
+                });
+            }
+            this.meshGroups[creature.id] = meshes;
+        });
+    }
+
+    buildBubbles() {
+        this.bubblePool = [];
+        const mat = new THREE.MeshBasicMaterial({
+            color: 0xaaddff,
+            transparent: true,
+            opacity: 0.25,
+            side: THREE.DoubleSide,
+        });
+
+        for (let i = 0; i < 80; i++) {
+            const geo = new THREE.SphereGeometry(0.05 + Math.random() * 0.15, 6, 6);
+            const mesh = new THREE.Mesh(geo, mat.clone());
+            mesh.position.set(
+                (Math.random() - 0.5) * 100,
+                -23 + Math.random() * 10,
+                (Math.random() - 0.5) * 70
+            );
+            this.scene.add(mesh);
+            this.bubblePool.push({
+                mesh,
+                speed: 0.03 + Math.random() * 0.08,
+                wobble: (Math.random() - 0.5) * 0.03,
+                startY: -23 + Math.random() * 5,
+                phase: Math.random() * Math.PI * 2,
+            });
+        }
+    }
+
+    bindEvents() {
+        window.addEventListener('mousemove', e => {
+            this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        window.addEventListener('click', () => {
+            this.raycaster.setFromCamera(this.mouse, this.camera);
+            const hits = this.raycaster.intersectObjects(this.clickables);
+            if (hits.length > 0 && this.onClick) {
+                this.onClick(hits[0].object.userData.creatureId);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            const W = this.container.clientWidth;
+            const H = this.container.clientHeight;
+            this.camera.aspect = W / H;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(W, H);
+        });
+
+        // Drag
+        window.addEventListener('mousedown', e => {
+            this.isDragging = true;
+            this.lastX = e.clientX;
+            this.lastY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => this.isDragging = false);
+        window.addEventListener('mousemove', e => {
+            if (!this.isDragging) return;
+            const dx = e.clientX - this.lastX;
+            const dy = e.clientY - this.lastY;
+            this.cameraAngle += dx * 0.004;
+            this.cameraY = Math.max(-20, Math.min(20, (this.cameraY || 0) - dy * 0.1));
+            this.lastX = e.clientX;
+            this.lastY = e.clientY;
+        });
+
+        // Scroll
+        window.addEventListener('wheel', e => {
+            this.camera.position.z = Math.max(10, Math.min(80, this.camera.position.z + e.deltaY * 0.05));
+        });
+    }
+
+    setSpeed(s) { this.speedMult = s; }
+    setPaused(p) { this.paused = p; }
+    setBiolum(v) { this.biolumOn = v; this.bioParticles.visible = v; }
+    setBubbles(v) { this.bubblesOn = v; this.bubblePool.forEach(b => b.mesh.visible = v); }
+
+    setDepth(pct) {
+        // Map 0–100 to Y positions
+        this.depthTarget = -30 + (pct / 100) * 55;
+    }
+
+    animate() {
+        this.animId = requestAnimationFrame(this.animate.bind(this));
+        const dt = this.clock.getDelta();
+
+        if (!this.paused) {
+            this.time += dt * this.speedMult;
+
+            // Water surface animation
+            if (this.waterSurface) {
+                this.waterSurface.position.y = 25 + Math.sin(this.time * 0.5) * 0.3;
+            }
+
+            // Volumetric rays
+            this.rays.forEach(r => {
+                r.mesh.material.opacity = r.baseOpacity + Math.sin(this.time * 0.8 + r.phase) * 0.015;
+            });
+
+            // Coral sway
+            this.corals.forEach(c => {
+                c.group.rotation.z = Math.sin(this.time * 0.6 + c.phase) * 0.04;
+                c.group.rotation.x = Math.sin(this.time * 0.4 + c.phase + 1) * 0.03;
+            });
+
+            // Creatures swim
+            Object.entries(this.meshGroups).forEach(([id, creatures]) => {
+                creatures.forEach(c => {
+                    c.angle += c.speed * dt * this.speedMult;
+
+                    const x = c.centerX + Math.cos(c.angle) * c.radius;
+                    const z = c.centerZ + Math.sin(c.angle) * c.radius;
+                    const y = c.centerY + Math.sin(this.time * c.bobSpeed + c.phase) * c.bob;
+
+                    c.group.position.set(x, y, z);
+
+                    // Face direction of travel
+                    const targetAngle = c.angle + Math.PI / 2;
+                    c.group.rotation.y = targetAngle;
+
+                    // Gentle roll/wobble
+                    c.group.rotation.z = Math.sin(this.time * c.bobSpeed * 0.5 + c.phase) * 0.08;
+
+                    // Jellyfish pulse
+                    if (id === 'jellyfish') {
+                        const pulse = 1 + Math.sin(this.time * 2 + c.phase) * 0.15;
+                        c.group.scale.set(pulse, 1 / pulse, pulse);
+                    }
+                });
+            });
+
+            // Bubbles
+            if (this.bubblesOn) {
+                this.bubblePool.forEach(b => {
+                    b.mesh.position.y += b.speed * this.speedMult;
+                    b.mesh.position.x += Math.sin(this.time * 2 + b.phase) * b.wobble;
+                    if (b.mesh.position.y > 26) {
+                        b.mesh.position.y = b.startY;
+                        b.mesh.position.x = (Math.random() - 0.5) * 100;
+                    }
+                });
+            }
+
+            // Bio particles drift
+            if (this.biolumOn) {
+                const pos = this.bioParticles.geometry.attributes.position;
+                this.bioParticlesData.forEach((d, i) => {
+                    pos.setX(i, pos.getX(i) + d.vx + Math.sin(this.time * 0.5 + d.phase) * 0.01);
+                    pos.setY(i, pos.getY(i) + d.vy);
+                    pos.setZ(i, pos.getZ(i) + d.vz);
+
+                    if (pos.getY(i) > 25) pos.setY(i, -22);
+                    if (pos.getY(i) < -23) pos.setY(i, 24);
+                    if (Math.abs(pos.getX(i)) > 55) d.vx *= -1;
+                    if (Math.abs(pos.getZ(i)) > 40) d.vz *= -1;
+                });
+                pos.needsUpdate = true;
+
+                // Flicker
+                this.bioParticles.material.opacity = 0.6 + Math.sin(this.time * 3) * 0.25;
+            }
+
+            // Particles drift
+            if (this.particles) {
+                this.particles.rotation.y += 0.0001;
+                const ppos = this.particles.geometry.attributes.position;
+                for (let i = 0; i < ppos.count; i++) {
+                    ppos.setY(i, ppos.getY(i) + 0.005 * this.speedMult);
+                    if (ppos.getY(i) > 30) ppos.setY(i, -30);
+                }
+                ppos.needsUpdate = true;
+            }
+
+            // Fill light pulsing
+            if (this.fillLight) {
+                this.fillLight.intensity = 0.4 + Math.sin(this.time * 0.7) * 0.2;
+                this.fillLight.color.setHSL(0.5 + Math.sin(this.time * 0.3) * 0.05, 1, 0.5);
+            }
+        }
+
+        // Camera
+        const targetCamX = Math.sin(this.cameraAngle) * 40;
+        const targetCamZ = Math.cos(this.cameraAngle) * 40;
+        const targetCamY = this.cameraY || 0;
+        this.camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.05);
+        this.camera.lookAt(0, targetCamY * 0.3, 0);
+
+        // Depth
+        this.currentDepth += (this.depthTarget - this.currentDepth) * 0.03;
+
+        // Fog changes with depth
+        const depthFactor = (this.cameraY + 20) / 40;
+        const fogDensity = 0.012 + depthFactor * 0.02;
+        this.scene.fog.density = fogDensity;
+
+        // Bg color changes with depth
+        const r = Math.max(0, 0.005 - depthFactor * 0.005);
+        const g = Math.max(0, 0.05 - depthFactor * 0.04);
+        const b = Math.max(0, 0.18 - depthFactor * 0.15);
+        this.renderer.setClearColor(new THREE.Color(r, g, b));
+
+        // Hover detection
+        this.raycaster.setFromCamera(this.mouse, this.camera);
+        const hits = this.raycaster.intersectObjects(this.clickables);
+        if (hits.length > 0) {
+            const id = hits[0].object.userData.creatureId;
+            if (this.onHover) this.onHover(id);
+            document.body.style.cursor = 'pointer';
+        } else {
+            if (this.onHover) this.onHover(null);
+            document.body.style.cursor = 'default';
+        }
+
+        this.renderer.render(this.scene, this.camera);
+    }
+
+    destroy() {
+        cancelAnimationFrame(this.animId);
+        this.renderer.dispose();
+        if (this.renderer.domElement.parentNode) {
+            this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+        }
+    }
+}
+
+// ── React App ──────────────────────────────────────────────────
+function App() {
+    const sceneRef = useRef(null);
+    const [loaded, setLoaded] = useState(false);
+    const [selected, setSelected] = useState(null);
+    const [hovered, setHovered] = useState(null);
+    const [speed, setSpeed] = useState(1);
+    const [paused, setPaused] = useState(false);
+    const [biolum, setBiolum] = useState(true);
+    const [bubbles, setBubbles] = useState(true);
+    const [depth, setDepth] = useState(30);
+    const [activeZone, setActiveZone] = useState(0);
+    const [timer, setTimer] = useState(0);
+    const [creatureCount, setCreatureCount] = useState(0);
+
+    useEffect(() => {
+        const container = document.getElementById('canvas-container');
+        const scene = new OceanScene(container);
+        sceneRef.current = scene;
+
+        scene.onHover = id => setHovered(id);
+        scene.onClick = id => setSelected(prev => prev === id ? null : id);
+
+        const total = CREATURES.reduce((acc, c) => acc + c.count, 0);
+        setCreatureCount(total);
+
+        setTimeout(() => setLoaded(true), 1400);
+
+        const interval = setInterval(() => setTimer(t => t + 1), 1000);
+        return () => { scene.destroy(); clearInterval(interval); };
+    }, []);
+
+    const handleSpeed = e => {
+        const v = parseFloat(e.target.value);
+        setSpeed(v);
+        sceneRef.current?.setSpeed(v);
+    };
+    const handlePause = () => {
+        const next = !paused;
+        setPaused(next);
+        sceneRef.current?.setPaused(next);
+    };
+    const handleBiolum = () => {
+        const next = !biolum;
+        setBiolum(next);
+        sceneRef.current?.setBiolum(next);
+    };
+    const handleBubbles = () => {
+        const next = !bubbles;
+        setBubbles(next);
+        sceneRef.current?.setBubbles(next);
+    };
+    const handleDepth = e => {
+        const v = parseInt(e.target.value);
+        setDepth(v);
+        sceneRef.current?.setDepth(v);
+        // Update zone
+        if (v < 25) setActiveZone(0);
+        else if (v < 55) setActiveZone(1);
+        else if (v < 80) setActiveZone(2);
+        else setActiveZone(3);
+    };
+    const handleZoneClick = (idx) => {
+        setActiveZone(idx);
+        const zoneDepths = [15, 40, 70, 95];
+        const d = zoneDepths[idx];
+        setDepth(d);
+        sceneRef.current?.setDepth(d);
+        if (sceneRef.current) {
+            sceneRef.current.cameraY = [-5, -8, -15, -22][idx];
+        }
+    };
+
+    const selectedCreature = selected ? CREATURES.find(c => c.id === selected) : null;
+    const hoveredCreature = hovered ? CREATURES.find(c => c.id === hovered) : null;
+    const depthMeters = Math.floor((depth / 100) * 4500);
+    const fmt = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+
+    return ReactDOM.createPortal(
+        <>
+            {/* Loading */}
+            <div className={`loading-screen ${loaded ? 'out' : ''}`}>
+                <div className="sonar"><div className="sonar-dot"></div></div>
+                <p className="loading-text">Diving into the deep...</p>
+            </div>
+
+            {/* Scan line */}
+            <div className="scan-line"></div>
+
+            {/* Crosshair */}
+            <div className="crosshair"></div>
+
+            {/* Sonar ping overlay */}
+            <div className="sonar-overlay">
+                <div className="ping-ring"></div>
+                <div className="ping-ring"></div>
+                <div className="ping-ring"></div>
+            </div>
+
+            {/* Header */}
+            <div className="header">
+                <div className="logo">
+                    <div className="logo-icon">🌊</div>
+                    <div className="logo-text">
+                        <h1>DEEP OCEAN EXPLORER</h1>
+                        <p>Three.js + React · Interactive 3D</p>
+                    </div>
+                </div>
+                <div className="header-badges">
+                    <div className="badge">Depth: <span>{depthMeters.toLocaleString()}m</span></div>
+                    <div className="badge">Creatures: <span>{creatureCount}</span></div>
+                    <div className="badge">Zone: <span>{ZONES[activeZone].name}</span></div>
+                    <div className="badge">Speed: <span>{speed.toFixed(1)}x</span></div>
+                    <div className="badge">Dive Time: <span>{fmt(timer)}</span></div>
+                </div>
+            </div>
+
+            {/* Depth Meter */}
+            <div className="depth-meter">
+                <div className="depth-label">Depth</div>
+                <div className="depth-value">{depthMeters.toLocaleString()}</div>
+                <div className="depth-unit">METERS</div>
+                <div className="depth-bar-wrap">
+                    <div className="depth-bar-fill" style={{ height: `${depth}%` }}></div>
+                </div>
+                <div style={{ marginTop: 8 }}>
+                    <input
+                        type="range" min="0" max="100"
+                        value={depth} onChange={handleDepth}
+                        style={{ writingMode: 'vertical-lr', direction: 'rtl', height: 160, width: 20 }}
+                    />
+                </div>
+                <div className="depth-zones">
+                    {ZONES.map((z, i) => (
+                        <div
+                            key={z.name}
+                            className={`zone-chip ${activeZone === i ? 'active' : ''}`}
+                            onClick={() => handleZoneClick(i)}
+                        >
+                            {z.name}
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Control Panel */}
+            <div className="control-panel">
+                <div className="panel-section-title">Navigation</div>
+
+                <button className={`ctrl-btn ${paused ? 'on' : ''}`} onClick={handlePause}>
+                    {paused ? '▶ Resume' : '⏸ Pause'} Ocean
+                </button>
+
+                <button
+                    className={`ctrl-btn ${biolum ? 'on' : ''}`}
+                    onClick={handleBiolum}
+                >
+                    ✨ {biolum ? 'Biolum ON' : 'Biolum OFF'}
+                </button>
+
+                <button
+                    className={`ctrl-btn ${bubbles ? 'on' : ''}`}
+                    onClick={handleBubbles}
+                >
+                    🫧 {bubbles ? 'Bubbles ON' : 'Bubbles OFF'}
+                </button>
+
+                <button className="ctrl-btn" onClick={() => {
+                    if (sceneRef.current) {
+                        sceneRef.current.cameraAngle = 0;
+                        sceneRef.current.cameraY = 0;
+                    }
+                }}>
+                    🎯 Reset Camera
+                </button>
+
+                <div className="panel-section-title" style={{ marginTop: 4 }}>Current Speed</div>
+                <div className="slider-box">
+                    <div className="slider-row">
+                        <span>Current Speed</span>
+                        <span>{speed.toFixed(1)}x</span>
+                    </div>
+                    <input type="range" min="0.1" max="5" step="0.1" value={speed} onChange={handleSpeed} />
+                </div>
+
+                {hoveredCreature && !selectedCreature && (
+                    <div style={{
+                        background: 'rgba(0,40,80,0.8)',
+                        border: '1px solid rgba(0,220,255,0.3)',
+                        borderRadius: 10,
+                        padding: '10px 14px',
+                        fontSize: '0.75rem',
+                        color: '#00ffcc',
+                        marginTop: 8,
+                        backdropFilter: 'blur(10px)',
+                    }}>
+                        {hoveredCreature.emoji} <strong>{hoveredCreature.name}</strong>
+                        <div style={{ color: 'rgba(0,200,255,0.5)', fontSize: '0.65rem', marginTop: 3 }}>
+                            Click for details
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Creature Info Card */}
+            <div className={`info-card ${selectedCreature ? '' : 'hidden'}`}>
+                {selectedCreature && (
+                    <>
+                        <div className="card-header">
+                            <div className="card-icon">{selectedCreature.emoji}</div>
+                            <div>
+                                <div className="card-title">{selectedCreature.name}</div>
+                                <div className="card-sub">{selectedCreature.type}</div>
+                            </div>
+                            <button className="card-close" onClick={() => setSelected(null)}>✕</button>
+                        </div>
+                        <div className="card-stats">
+                            <div className="c-stat">
+                                <div className="c-stat-label">Depth</div>
+                                <div className="c-stat-val">{selectedCreature.depth}</div>
+                            </div>
+                            <div className="c-stat">
+                                <div className="c-stat-label">Size</div>
+                                <div className="c-stat-val">{selectedCreature.size}</div>
+                            </div>
+                            <div className="c-stat">
+                                <div className="c-stat-label">Speed</div>
+                                <div className="c-stat-val">{selectedCreature.speed}</div>
+                            </div>
+                        </div>
+                        <div style={{
+                            background: 'rgba(0,100,50,0.2)',
+                            border: '1px solid rgba(0,200,100,0.2)',
+                            borderRadius: 8,
+                            padding: '5px 10px',
+                            fontSize: '0.65rem',
+                            color: '#00ffaa',
+                            marginBottom: 10,
+                            display: 'inline-block',
+                        }}>
+                            ● {selectedCreature.status}
+                        </div>
+                        <div className="card-desc">{selectedCreature.desc}</div>
+                    </>
+                )}
+            </div>
+
+            {/* Bottom Nav */}
+            <div className="bottom-nav">
+                {CREATURES.map(c => (
+                    <div
+                        key={c.id}
+                        className={`creature-chip ${selected === c.id ? 'active' : ''}`}
+                        onClick={() => setSelected(prev => prev === c.id ? null : c.id)}
+                    >
+                        <span>{c.emoji}</span>
+                        {c.name}
+                    </div>
+                ))}
+            </div>
+        </>,
+        document.getElementById('ui-layer')
+    );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

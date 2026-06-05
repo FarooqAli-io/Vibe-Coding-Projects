@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Animated Candle</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: linear-gradient(to bottom, #0a0a0a, #1a1a2e);
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+.instruction {
+    position: absolute;
+    top: 20px;
+    color: #666;
+    font-size: 14px;
+    text-align: center;
+    width: 100%;
+    transition: opacity 0.3s;
+}
+
+.candle-container {
+    position: relative;
+}
+
+/* Candle Body */
+.candle {
+    width: 80px;
+    height: 200px;
+    background: linear-gradient(to bottom, 
+        #f5f5f5 0%, 
+        #e8e8e8 50%, 
+        #d0d0d0 100%);
+    border-radius: 5px;
+    position: relative;
+    box-shadow: 
+        inset -5px 0 10px rgba(0,0,0,0.1),
+        inset 5px 0 10px rgba(255,255,255,0.3),
+        0 0 20px rgba(0,0,0,0.3);
+}
+
+/* Melted wax drips */
+.candle::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    height: 15px;
+    background: linear-gradient(to bottom, 
+        #f0f0f0 0%, 
+        #e0e0e0 100%);
+    border-radius: 50%;
+    box-shadow: 
+        0 2px 5px rgba(0,0,0,0.1),
+        inset 0 -2px 3px rgba(0,0,0,0.1);
+}
+
+/* Wick */
+.wick {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 20px;
+    background: linear-gradient(to bottom, 
+        #1a1a1a 0%, 
+        #3a3a3a 100%);
+    border-radius: 2px;
+    z-index: 10;
+    transition: background 0.5s;
+}
+
+.wick.burnt {
+    background: linear-gradient(to bottom, 
+        #8a1a1a 0%, 
+        #2a1a1a 100%);
+}
+
+/* Invisible hover area for flame detection */
+.flame-hover-area {
+    position: absolute;
+    top: -80px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100px;
+    height: 100px;
+    z-index: 100;
+    cursor: crosshair;
+}
+
+/* Flame container */
+.flame-wrapper {
+    position: absolute;
+    top: -55px;
+    left: 50%;
+    transform: translateX(-50%);
+    animation: flameWobble 3s ease-in-out infinite;
+    transition: all 0.5s ease-out;
+}
+
+.flame-wrapper.extinguished {
+    animation: none;
+    transform: translateX(-50%) scale(0);
+    opacity: 0;
+}
+
+/* Main flame */
+.flame {
+    width: 30px;
+    height: 45px;
+    background: radial-gradient(ellipse at bottom, 
+        #fff 0%, 
+        #ffeb3b 20%, 
+        #ff9800 40%, 
+        #ff5722 60%, 
+        transparent 100%);
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    position: relative;
+    filter: blur(1px);
+    animation: flameFlicker 0.5s ease-in-out infinite alternate;
+    box-shadow: 
+        0 0 40px #ff9800,
+        0 0 60px #ff5722,
+        0 0 80px #ffeb3b;
+    transition: transform 0.3s, opacity 0.3s;
+}
+
+.flame-wrapper.extinguished .flame {
+    animation: none;
+}
+
+/* Inner flame (blue core) */
+.flame::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 12px;
+    height: 18px;
+    background: radial-gradient(ellipse at bottom, 
+        #4FC3F7 0%, 
+        #29B6F6 30%, 
+        #039BE5 60%, 
+        transparent 100%);
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    animation: innerFlameFlicker 0.3s ease-in-out infinite alternate;
+}
+
+.flame-wrapper.extinguished .flame::before {
+    animation: none;
+}
+
+/* Smoke effect */
+.smoke {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 40px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.smoke.active {
+    animation: smokeRise 3s ease-out forwards;
+}
+
+.smoke::before,
+.smoke::after {
+    content: '';
+    position: absolute;
+    background: radial-gradient(circle, 
+        rgba(200, 200, 200, 0.4) 0%, 
+        rgba(200, 200, 200, 0.2) 40%, 
+        transparent 70%);
+    border-radius: 50%;
+}
+
+.smoke::before {
+    width: 20px;
+    height: 20px;
+    left: 0;
+    animation: smokeSway 3s ease-out;
+}
+
+.smoke::after {
+    width: 25px;
+    height: 25px;
+    left: -5px;
+    top: 10px;
+    animation: smokeSway 3s ease-out 0.5s;
+}
+
+/* Spark particles */
+.spark {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: #ffeb3b;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #ff9800;
+    transition: opacity 0.3s;
+}
+
+.flame-wrapper.extinguished .spark {
+    opacity: 0;
+}
+
+.spark1 {
+    animation: spark1Move 2s linear infinite;
+}
+
+.spark2 {
+    animation: spark2Move 2.5s linear infinite;
+    animation-delay: 0.5s;
+}
+
+.spark3 {
+    animation: spark3Move 3s linear infinite;
+    animation-delay: 1s;
+}
+
+.spark4 {
+    animation: spark4Move 2.2s linear infinite;
+    animation-delay: 1.5s;
+}
+
+.spark5 {
+    animation: spark5Move 2.8s linear infinite;
+    animation-delay: 0.3s;
+}
+
+/* Glow effect around candle top */
+.glow {
+    position: absolute;
+    top: -70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 150px;
+    height: 150px;
+    background: radial-gradient(circle, 
+        rgba(255, 152, 0, 0.3) 0%, 
+        rgba(255, 152, 0, 0.1) 30%, 
+        transparent 70%);
+    border-radius: 50%;
+    animation: glowPulse 2s ease-in-out infinite;
+    pointer-events: none;
+    transition: opacity 0.5s;
+}
+
+.glow.extinguished {
+    opacity: 0;
+    animation: none;
+}
+
+/* Relight button */
+.relight-btn {
+    position: absolute;
+    bottom: -80px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 25px;
+    cursor: pointer;
+    font-size: 14px;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+}
+
+.relight-btn:hover {
+    transform: translateX(-50%) translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+}
+
+.relight-btn.show {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Animations */
+@keyframes flameFlicker {
+    0% {
+        transform: scale(1) rotate(-2deg);
+        height: 45px;
+    }
+    25% {
+        transform: scale(1.05) rotate(1deg);
+        height: 48px;
+    }
+    50% {
+        transform: scale(0.95) rotate(-1deg);
+        height: 43px;
+    }
+    75% {
+        transform: scale(1.02) rotate(2deg);
+        height: 46px;
+    }
+    100% {
+        transform: scale(1) rotate(-2deg);
+        height: 45px;
+    }
+}
+
+@keyframes innerFlameFlicker {
+    0% {
+        transform: translateX(-50%) scale(1);
+        height: 18px;
+    }
+    50% {
+        transform: translateX(-50%) scale(1.1);
+        height: 20px;
+    }
+    100% {
+        transform: translateX(-50%) scale(0.95);
+        height: 17px;
+    }
+}
+
+@keyframes flameWobble {
+    0%, 100% {
+        transform: translateX(-50%) translateY(0);
+    }
+    25% {
+        transform: translateX(-48%) translateY(-2px);
+    }
+    50% {
+        transform: translateX(-52%) translateY(1px);
+    }
+    75% {
+        transform: translateX(-49%) translateY(-1px);
+    }
+}
+
+@keyframes glowPulse {
+    0%, 100% {
+        opacity: 0.6;
+        transform: translateX(-50%) scale(1);
+    }
+    50% {
+        opacity: 0.8;
+        transform: translateX(-50%) scale(1.1);
+    }
+}
+
+@keyframes smokeRise {
+    0% {
+        transform: translateX(-50%) translateY(0) scale(0.5);
+        opacity: 0;
+    }
+    20% {
+        opacity: 0.8;
+    }
+    100% {
+        transform: translateX(-50%) translateY(-100px) scale(2);
+        opacity: 0;
+    }
+}
+
+@keyframes smokeSway {
+    0% {
+        transform: translateX(0);
+    }
+    50% {
+        transform: translateX(10px);
+    }
+    100% {
+        transform: translateX(-5px);
+    }
+}
+
+/* Spark animations */
+@keyframes spark1Move {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(20px, -80px) scale(0);
+        opacity: 0;
+    }
+}
+
+@keyframes spark2Move {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(-25px, -90px) scale(0);
+        opacity: 0;
+    }
+}
+
+@keyframes spark3Move {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(15px, -100px) scale(0);
+        opacity: 0;
+    }
+}
+
+@keyframes spark4Move {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(-18px, -70px) scale(0);
+        opacity: 0;
+    }
+}
+
+@keyframes spark5Move {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(10px, -85px) scale(0);
+        opacity: 0;
+    }
+}
+</style>
+</head>
+<body>
+    <div class="instruction">Move your cursor near the flame to blow it out</div>
+    
+    <div class="candle-container">
+        <div class="glow" id="glow"></div>
+        <div class="candle">
+            <div class="wick" id="wick"></div>
+            <div class="flame-hover-area" id="hoverArea"></div>
+            <div class="flame-wrapper" id="flameWrapper">
+                <div class="flame"></div>
+                <div class="spark spark1"></div>
+                <div class="spark spark2"></div>
+                <div class="spark spark3"></div>
+                <div class="spark spark4"></div>
+                <div class="spark spark5"></div>
+            </div>
+            <div class="smoke" id="smoke"></div>
+        </div>
+        <button class="relight-btn" id="relightBtn">Relight Candle</button>
+    </div>
+
+    <script>
+        const hoverArea = document.getElementById('hoverArea');
+        const flameWrapper = document.getElementById('flameWrapper');
+        const glow = document.getElementById('glow');
+        const smoke = document.getElementById('smoke');
+        const wick = document.getElementById('wick');
+        const relightBtn = document.getElementById('relightBtn');
+        let isLit = true;
+
+        // Extinguish flame when mouse enters the hover area
+        hoverArea.addEventListener('mouseenter', function() {
+            if (isLit) {
+                extinguishFlame();
+            }
+        });
+
+        function extinguishFlame() {
+            isLit = false;
+            flameWrapper.classList.add('extinguished');
+            glow.classList.add('extinguished');
+            smoke.classList.add('active');
+            wick.classList.add('burnt');
+            relightBtn.classList.add('show');
+            
+            // Remove smoke animation after it completes
+            setTimeout(() => {
+                smoke.classList.remove('active');
+            }, 3000);
+        }
+
+        function relightCandle() {
+            isLit = true;
+            flameWrapper.classList.remove('extinguished');
+            glow.classList.remove('extinguished');
+            wick.classList.remove('burnt');
+            relightBtn.classList.remove('show');
+        }
+
+        relightBtn.addEventListener('click', relightCandle);
+
+        // Optional: Relight with keyboard (Space key)
+        document.addEventListener('keydown', function(e) {
+            if (e.code === 'Space' && !isLit) {
+                e.preventDefault();
+                relightCandle();
+            }
+        });
+    </script>
+</body>
+</html>

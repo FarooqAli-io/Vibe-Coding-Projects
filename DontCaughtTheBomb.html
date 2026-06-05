@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catch the Falling Gems - Three.js + React Game</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        #root {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            color: white;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        .score-board {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .score-item {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .score-item span {
+            color: #ffd700;
+            font-size: 32px;
+            margin-left: 10px;
+        }
+        
+        .lives {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .heart {
+            font-size: 30px;
+            animation: heartbeat 1s infinite;
+        }
+        
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            pointer-events: all;
+            animation: popIn 0.5s ease-out;
+        }
+        
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+        
+        .game-over h1 {
+            font-size: 48px;
+            color: #ff4757;
+            margin-bottom: 20px;
+        }
+        
+        .game-over p {
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+        
+        .restart-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .restart-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            text-align: center;
+        }
+        
+        .instructions p {
+            margin: 5px 0;
+            font-size: 16px;
+        }
+        
+        .combo {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 20px #ffd700;
+            animation: comboAnimation 0.5s ease-out;
+            pointer-events: none;
+        }
+        
+        @keyframes comboAnimation {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function Game() {
+            const mountRef = useRef(null);
+            const [score, setScore] = useState(0);
+            const [lives, setLives] = useState(3);
+            const [gameOver, setGameOver] = useState(false);
+            const [combo, setCombo] = useState(0);
+            const [showCombo, setShowCombo] = useState(false);
+            
+            const sceneRef = useRef(null);
+            const cameraRef = useRef(null);
+            const rendererRef = useRef(null);
+            const playerRef = useRef(null);
+            const fallingObjectsRef = useRef([]);
+            const mouseXRef = useRef(0);
+            const gameLoopRef = useRef(null);
+            const comboTimerRef = useRef(null);
+
+            useEffect(() => {
+                if (gameOver) return;
+
+                // Scene setup
+                const scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x1a1a2e);
+                scene.fog = new THREE.Fog(0x1a1a2e, 10, 50);
+                sceneRef.current = scene;
+
+                // Camera
+                const camera = new THREE.PerspectiveCamera(
+                    75,
+                    window.innerWidth / window.innerHeight,
+                    0.1,
+                    1000
+                );
+                camera.position.z = 15;
+                camera.position.y = 2;
+                cameraRef.current = camera;
+
+                // Renderer
+                const renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                mountRef.current.appendChild(renderer.domElement);
+                rendererRef.current = renderer;
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+                scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(5, 10, 5);
+                directionalLight.castShadow = true;
+                scene.add(directionalLight);
+
+                const pointLight1 = new THREE.PointLight(0xff00ff, 1, 50);
+                pointLight1.position.set(-10, 5, 0);
+                scene.add(pointLight1);
+
+                const pointLight2 = new THREE.PointLight(0x00ffff, 1, 50);
+                pointLight2.position.set(10, 5, 0);
+                scene.add(pointLight2);
+
+                // Ground
+                const groundGeometry = new THREE.PlaneGeometry(30, 30);
+                const groundMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x2d3561,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+                ground.rotation.x = -Math.PI / 2;
+                ground.position.y = -5;
+                ground.receiveShadow = true;
+                scene.add(ground);
+
+                // Grid helper for visual effect
+                const gridHelper = new THREE.GridHelper(30, 30, 0x667eea, 0x764ba2);
+                gridHelper.position.y = -4.9;
+                scene.add(gridHelper);
+
+                // Player (basket)
+                const basketGroup = new THREE.Group();
+                
+                const basketGeometry = new THREE.CylinderGeometry(1, 1.5, 2, 8, 1, true);
+                const basketMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xffd700,
+                    side: THREE.DoubleSide,
+                    metalness: 0.7,
+                    roughness: 0.3
+                });
+                const basket = new THREE.Mesh(basketGeometry, basketMaterial);
+                basket.castShadow = true;
+                basketGroup.add(basket);
+
+                // Basket rim
+                const rimGeometry = new THREE.TorusGeometry(1.5, 0.1, 8, 16);
+                const rimMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xff6b6b,
+                    metalness: 0.8,
+                    roughness: 0.2
+                });
+                const rim = new THREE.Mesh(rimGeometry, rimMaterial);
+                rim.rotation.x = Math.PI / 2;
+                rim.position.y = 1;
+                basketGroup.add(rim);
+
+                basketGroup.position.y = -3;
+                scene.add(basketGroup);
+                playerRef.current = basketGroup;
+
+                // Function to create gems
+                function createGem() {
+                    const gemGroup = new THREE.Group();
+                    
+                    const gemGeometry = new THREE.OctahedronGeometry(0.5);
+                    const gemMaterial = new THREE.MeshStandardMaterial({
+                        color: Math.random() * 0xffffff,
+                        emissive: Math.random() * 0x444444,
+                        metalness: 0.9,
+                        roughness: 0.1
+                    });
+                    const gem = new THREE.Mesh(gemGeometry, gemMaterial);
+                    gem.castShadow = true;
+                    gemGroup.add(gem);
+
+                    // Glow effect
+                    const glowGeometry = new THREE.OctahedronGeometry(0.7);
+                    const glowMaterial = new THREE.MeshBasicMaterial({
+                        color: gemMaterial.color,
+                        transparent: true,
+                        opacity: 0.3
+                    });
+                    const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                    gemGroup.add(glow);
+
+                    gemGroup.position.x = (Math.random() - 0.5) * 20;
+                    gemGroup.position.y = 15;
+                    gemGroup.position.z = (Math.random() - 0.5) * 5;
+                    
+                    gemGroup.userData = {
+                        type: 'gem',
+                        speed: 0.05 + Math.random() * 0.05,
+                        rotationSpeed: 0.02 + Math.random() * 0.03
+                    };
+
+                    scene.add(gemGroup);
+                    fallingObjectsRef.current.push(gemGroup);
+                }
+
+                // Function to create bombs
+                function createBomb() {
+                    const bombGroup = new THREE.Group();
+                    
+                    const bombGeometry = new THREE.SphereGeometry(0.6, 16, 16);
+                    const bombMaterial = new THREE.MeshStandardMaterial({
+                        color: 0x1a1a1a,
+                        metalness: 0.5,
+                        roughness: 0.5
+                    });
+                    const bomb = new THREE.Mesh(bombGeometry, bombMaterial);
+                    bomb.castShadow = true;
+                    bombGroup.add(bomb);
+
+                    // Fuse
+                    const fuseGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.5);
+                    const fuseMaterial = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+                    const fuse = new THREE.Mesh(fuseGeometry, fuseMaterial);
+                    fuse.position.y = 0.6;
+                    bombGroup.add(fuse);
+
+                    // Spark
+                    const sparkGeometry = new THREE.SphereGeometry(0.1);
+                    const sparkMaterial = new THREE.MeshBasicMaterial({ color: 0xff4500 });
+                    const spark = new THREE.Mesh(sparkGeometry, sparkMaterial);
+                    spark.position.y = 0.9;
+                    bombGroup.add(spark);
+
+                    bombGroup.position.x = (Math.random() - 0.5) * 20;
+                    bombGroup.position.y = 15;
+                    bombGroup.position.z = (Math.random() - 0.5) * 5;
+                    
+                    bombGroup.userData = {
+                        type: 'bomb',
+                        speed: 0.06 + Math.random() * 0.04,
+                        rotationSpeed: 0.05,
+                        spark: spark
+                    };
+
+                    scene.add(bombGroup);
+                    fallingObjectsRef.current.push(bombGroup);
+                }
+
+                // Spawn objects
+                let spawnTimer = 0;
+                function spawnObjects() {
+                    spawnTimer++;
+                    if (spawnTimer % 60 === 0) {
+                        if (Math.random() > 0.3) {
+                            createGem();
+                        } else {
+                            createBomb();
+                        }
+                    }
+                }
+
+                // Mouse movement
+                function onMouseMove(event) {
+                    mouseXRef.current = (event.clientX / window.innerWidth) * 2 - 1;
+                }
+                window.addEventListener('mousemove', onMouseMove);
+
+                // Animation loop
+                function animate() {
+                    gameLoopRef.current = requestAnimationFrame(animate);
+
+                    // Move player
+                    if (playerRef.current) {
+                        const targetX = mouseXRef.current * 10;
+                        playerRef.current.position.x += (targetX - playerRef.current.position.x) * 0.1;
+                        playerRef.current.rotation.y += 0.01;
+                    }
+
+                    // Update falling objects
+                    fallingObjectsRef.current.forEach((obj, index) => {
+                        obj.position.y -= obj.userData.speed;
+                        obj.rotation.y += obj.userData.rotationSpeed;
+                        obj.rotation.x += obj.userData.rotationSpeed * 0.5;
+
+                        // Spark animation for bombs
+                        if (obj.userData.spark) {
+                            obj.userData.spark.scale.set(
+                                1 + Math.sin(Date.now() * 0.01) * 0.5,
+                                1 + Math.sin(Date.now() * 0.01) * 0.5,
+                                1 + Math.sin(Date.now() * 0.01) * 0.5
+                            );
+                        }
+
+                        // Check collision with player
+                        const distance = Math.sqrt(
+                            Math.pow(obj.position.x - playerRef.current.position.x, 2) +
+                            Math.pow(obj.position.y - playerRef.current.position.y, 2)
+                        );
+
+                        if (distance < 1.5 && obj.position.y < -2 && obj.position.y > -4) {
+                            if (obj.userData.type === 'gem') {
+                                setScore(prev => prev + 10);
+                                setCombo(prev => {
+                                    const newCombo = prev + 1;
+                                    if (newCombo % 5 === 0) {
+                                        setShowCombo(true);
+                                        setTimeout(() => setShowCombo(false), 500);
+                                    }
+                                    return newCombo;
+                                });
+                                
+                                clearTimeout(comboTimerRef.current);
+                                comboTimerRef.current = setTimeout(() => setCombo(0), 2000);
+                            } else if (obj.userData.type === 'bomb') {
+                                setLives(prev => {
+                                    const newLives = prev - 1;
+                                    if (newLives <= 0) {
+                                        setGameOver(true);
+                                    }
+                                    return newLives;
+                                });
+                                setCombo(0);
+                            }
+                            
+                            scene.remove(obj);
+                            fallingObjectsRef.current.splice(index, 1);
+                        }
+
+                        // Remove if off screen
+                        if (obj.position.y < -10) {
+                            scene.remove(obj);
+                            fallingObjectsRef.current.splice(index, 1);
+                        }
+                    });
+
+                    spawnObjects();
+
+                    renderer.render(scene, camera);
+                }
+
+                animate();
+
+                // Handle resize
+                function handleResize() {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                }
+                window.addEventListener('resize', handleResize);
+
+                // Cleanup
+                return () => {
+                    window.removeEventListener('mousemove', onMouseMove);
+                    window.removeEventListener('resize', handleResize);
+                    cancelAnimationFrame(gameLoopRef.current);
+                    if (mountRef.current && renderer.domElement) {
+                        mountRef.current.removeChild(renderer.domElement);
+                    }
+                };
+            }, [gameOver]);
+
+            const handleRestart = () => {
+                setScore(0);
+                setLives(3);
+                setGameOver(false);
+                setCombo(0);
+                fallingObjectsRef.current = [];
+            };
+
+            return (
+                <div className="game-container">
+                    <div ref={mountRef}></div>
+                    
+                    <div className="ui-overlay">
+                        <div className="score-board">
+                            <div className="score-item">
+                                💎 Score: <span>{score}</span>
+                            </div>
+                            {combo > 0 && (
+                                <div className="score-item">
+                                    🔥 Combo: <span>x{combo}</span>
+                                </div>
+                            )}
+                            <div className="lives">
+                                {[...Array(lives)].map((_, i) => (
+                                    <span key={i} className="heart">❤️</span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {showCombo && (
+                        <div className="combo">
+                            COMBO x{combo}! 🔥
+                        </div>
+                    )}
+
+                    <div className="instructions">
+                        <p>🖱️ Move your mouse to control the basket</p>
+                        <p>💎 Collect gems to score points</p>
+                        <p>💣 Avoid the bombs!</p>
+                    </div>
+
+                    {gameOver && (
+                        <div className="game-over">
+                            <h1>GAME OVER!</h1>
+                            <p>Final Score: {score}</p>
+                            <p>Max Combo: {combo}</p>
+                            <button className="restart-btn" onClick={handleRestart}>
+                                Play Again
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<Game />, document.getElementById('root'));
+    </script>
+</body>
+</html>

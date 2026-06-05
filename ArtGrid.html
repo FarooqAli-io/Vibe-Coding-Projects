@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Grid State World</title>
+<style>
+  body {
+    margin: 0;
+    background: #0b0f14;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(30, 18px);
+    grid-template-rows: repeat(30, 18px);
+    gap: 2px;
+  }
+
+  .cell {
+    width: 18px;
+    height: 18px;
+    background: #121a24;
+    transition: 0.15s;
+  }
+
+  .cell.active {
+    background: #4dfcff;
+    box-shadow: 0 0 10px #4dfcff55;
+  }
+</style>
+</head>
+<body>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const grid = document.getElementById("grid");
+const size = 30;
+
+// create cells
+const cells = [];
+
+for (let i = 0; i < size * size; i++) {
+  const cell = document.createElement("div");
+  cell.className = "cell";
+
+  cell.addEventListener("click", () => {
+    toggle(i);
+    ripple(i);
+  });
+
+  grid.appendChild(cell);
+  cells.push(cell);
+}
+
+// toggle one cell
+function toggle(i) {
+  cells[i].classList.toggle("active");
+}
+
+// ripple effect (structured propagation, not chaos)
+function ripple(index) {
+  const queue = [[index, 0]];
+  const visited = new Set();
+
+  while (queue.length) {
+    const [i, d] = queue.shift();
+    if (visited.has(i) || d > 2) continue;
+    visited.add(i);
+
+    setTimeout(() => toggle(i), d * 60);
+
+    const neighbors = getNeighbors(i);
+    for (const n of neighbors) {
+      queue.push([n, d + 1]);
+    }
+  }
+}
+
+// grid neighbors (up/down/left/right)
+function getNeighbors(i) {
+  const res = [];
+  const x = i % size;
+  const y = Math.floor(i / size);
+
+  if (x > 0) res.push(i - 1);
+  if (x < size - 1) res.push(i + 1);
+  if (y > 0) res.push(i - size);
+  if (y < size - 1) res.push(i + size);
+
+  return res;
+}
+</script>
+
+</body>
+</html>

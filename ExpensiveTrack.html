@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expense Tracker</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f5;
+    margin: 0;
+    padding: 20px;
+    display: flex; 
+    flex-direction: column; 
+    align-items: center;
+  }
+  h1 {
+    margin-bottom: 20px;
+    color: #333;
+  }
+  form {
+    background: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    width: 350px;
+  }
+  form input, form button {
+    font-size: 16px;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+  }
+  form input[type="number"] {
+    width: 100px;
+  }
+  form button {
+    border: none;
+    background: #4caf50;
+    color: white;
+    cursor: pointer;
+    width: 100px;
+    transition: background 0.3s ease;
+  }
+  form button:hover {
+    background: #388e3c;
+  }
+  table {
+    width: 350px;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+  }
+  th, td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+  }
+  th {
+    background: #4caf50;
+    color: white;
+  }
+  td:last-child {
+    text-align: center;
+  }
+  button.delete-btn {
+    background: #f44336;
+    border: none;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: background 0.3s ease;
+  }
+  button.delete-btn:hover {
+    background: #d32f2f;
+  }
+  #total {
+    margin-top: 15px;
+    font-weight: bold;
+    font-size: 1.2rem;
+    color: #333;
+  }
+</style>
+</head>
+<body>
+  <h1>Expense Tracker</h1>
+  <form id="expenseForm">
+    <input type="text" id="desc" placeholder="Description" required />
+    <input type="number" id="amount" placeholder="Amount" step="0.01" min="0.01" required />
+    <button type="submit">Add</button>
+  </form>
+
+  <table id="expenseTable">
+    <thead>
+      <tr><th>Description</th><th>Amount ($)</th><th>Action</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div id="total">Total: $0.00</div>
+
+<script>
+  const expenseForm = document.getElementById('expenseForm');
+  const descInput = document.getElementById('desc');
+  const amountInput = document.getElementById('amount');
+  const expenseTableBody = document.querySelector('#expenseTable tbody');
+  const totalDisplay = document.getElementById('total');
+
+  let expenses = JSON.parse(localStorage.getItem('expenses')) || [];
+
+  function saveExpenses() {
+    localStorage.setItem('expenses', JSON.stringify(expenses));
+  }
+
+  function renderExpenses() {
+    expenseTableBody.innerHTML = '';
+    let total = 0;
+    expenses.forEach((exp, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${exp.desc}</td>
+        <td>$${exp.amount.toFixed(2)}</td>
+        <td><button class="delete-btn" onclick="deleteExpense(${i})">X</button></td>
+      `;
+      expenseTableBody.appendChild(tr);
+      total += exp.amount;
+    });
+    totalDisplay.textContent = `Total: $${total.toFixed(2)}`;
+  }
+
+  function deleteExpense(index) {
+    expenses.splice(index, 1);
+    saveExpenses();
+    renderExpenses();
+  }
+
+  expenseForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const desc = descInput.value.trim();
+    const amount = parseFloat(amountInput.value);
+    if (desc && amount > 0) {
+      expenses.push({ desc, amount });
+      saveExpenses();
+      renderExpenses();
+      expenseForm.reset();
+      descInput.focus();
+    }
+  });
+
+  renderExpenses();
+</script>
+</body>
+</html>

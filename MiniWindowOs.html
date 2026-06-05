@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Mini Web OS</title>
+
+<style>
+/* =========================
+   BASE SYSTEM
+========================= */
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(120deg, #0a0f1a, #0f1b2e);
+  color: white;
+}
+
+/* Desktop */
+#desktop {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+/* Taskbar */
+#taskbar {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 40px;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 10px;
+}
+
+.task-btn {
+  background: #1b2a44;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.task-btn:hover {
+  background: #2a3f66;
+}
+
+/* Window system */
+.window {
+  position: absolute;
+  width: 300px;
+  height: 200px;
+  background: #111a2b;
+  border: 1px solid #2a3f66;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.titlebar {
+  height: 30px;
+  background: #1b2a44;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  cursor: move;
+}
+
+.close {
+  cursor: pointer;
+  color: red;
+  font-weight: bold;
+}
+
+/* App content */
+.content {
+  padding: 10px;
+  font-size: 12px;
+}
+
+/* Notes */
+textarea {
+  width: 100%;
+  height: 140px;
+  background: #0c1422;
+  color: white;
+  border: none;
+  outline: none;
+  resize: none;
+}
+
+/* Terminal */
+.terminal {
+  background: black;
+  height: 140px;
+  padding: 5px;
+  font-family: monospace;
+  font-size: 11px;
+  overflow: auto;
+}
+
+/* Clock */
+.clock {
+  font-size: 24px;
+  text-align: center;
+  margin-top: 40px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="desktop"></div>
+
+<div id="taskbar">
+  <div class="task-btn" onclick="openApp('notes')">Notes</div>
+  <div class="task-btn" onclick="openApp('terminal')">Terminal</div>
+  <div class="task-btn" onclick="openApp('clock')">Clock</div>
+</div>
+
+<script>
+let z = 1;
+
+/* =========================
+   WINDOW SYSTEM
+========================= */
+
+function createWindow(title, contentHTML, x=100, y=100) {
+  const win = document.createElement("div");
+  win.className = "window";
+  win.style.left = x + "px";
+  win.style.top = y + "px";
+  win.style.zIndex = z++;
+
+  win.innerHTML = `
+    <div class="titlebar">
+      <div>${title}</div>
+      <div class="close">x</div>
+    </div>
+    <div class="content">${contentHTML}</div>
+  `;
+
+  document.getElementById("desktop").appendChild(win);
+
+  // close
+  win.querySelector(".close").onclick = () => win.remove();
+
+  // drag
+  dragElement(win);
+
+  return win;
+}
+
+/* =========================
+   DRAG SYSTEM
+========================= */
+
+function dragElement(el) {
+  let offsetX = 0, offsetY = 0, isDown = false;
+
+  el.querySelector(".titlebar").onmousedown = (e) => {
+    isDown = true;
+    offsetX = e.clientX - el.offsetLeft;
+    offsetY = e.clientY - el.offsetTop;
+    el.style.zIndex = z++;
+  };
+
+  document.onmouseup = () => isDown = false;
+
+  document.onmousemove = (e) => {
+    if (!isDown) return;
+    el.style.left = (e.clientX - offsetX) + "px";
+    el.style.top = (e.clientY - offsetY) + "px";
+  };
+}
+
+/* =========================
+   APPS
+========================= */
+
+function openApp(app) {
+
+  if (app === "notes") {
+    createWindow("Notes",
+      `<textarea placeholder="write something..."></textarea>`,
+      80, 80);
+  }
+
+  if (app === "terminal") {
+    const win = createWindow("Terminal",
+      `<div class="terminal" id="term">> system booted<br></div>`,
+      150, 120);
+
+    setTimeout(() => {
+      const t = win.querySelector("#term");
+      t.innerHTML += "> hello user<br>";
+      t.innerHTML += "> type: help<br>";
+    }, 500);
+  }
+
+  if (app === "clock") {
+    const win = createWindow("Clock",
+      `<div class="clock" id="clk"></div>`,
+      220, 140);
+
+    const clk = win.querySelector("#clk");
+
+    setInterval(() => {
+      const d = new Date();
+      clk.innerText = d.toLocaleTimeString();
+    }, 1000);
+  }
+}
+
+/* =========================
+   BOOT WINDOW
+========================= */
+
+setTimeout(() => {
+  createWindow("Welcome",
+    `<b>Mini Web OS Loaded</b><br>Open apps from taskbar.`,
+    50, 50);
+}, 500);
+
+</script>
+
+</body>
+</html>

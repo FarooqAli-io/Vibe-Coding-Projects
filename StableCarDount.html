@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Stable Camera Drift</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; }
+        canvas { display: block; }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-family: sans-serif;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 1px 1px 2px black;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">Stable Camera Drift Simulation</div>
+    <!-- Load Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- Configuration ---
+        const CONFIG = {
+            donutRadius: 12, // Slightly smaller radius to fit screen better
+            speed: 3.0,
+            driftAngle: Math.PI / 5, // ~36 degrees
+            smokeRate: 2, 
+        };
+
+        // --- Variables ---
+        let scene, camera, renderer;
+        let carContainer, carBody, wheels = [];
+        let smokeParticles = [];
+        let lastTime = 0;
+        
+        // --- Init ---
+        function init() {
+            // 1. Setup Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa0a0a0);
+            scene.fog = new THREE.Fog(0xa0a0a0, 40, 150);
+
+            // 2. Setup Camera (STATIC POSITION)
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            // Position the camera high up and back to see the whole circle
+            camera.position.set(0, 35, 45); 
+            // Look directly at the center of the scene (0,0,0)
+            camera.lookAt(0, 0, 0);
+
+            // 3. Setup Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            // 4. Lighting
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
+            hemiLight.position.set(0, 20, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(-15, 30, 15);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.top = 30;
+            dirLight.shadow.camera.bottom = -30;
+            dirLight.shadow.camera.left = -30;
+            dirLight.shadow.camera.right = 30;
+            scene.add(dirLight);
+
+            // 5. Environment
+            const groundMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(200, 200),
+                new THREE.MeshPhongMaterial({ color: 0x333333, depthWrite: false })
+            );
+            groundMesh.rotation.x = -Math.PI / 2;
+            groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
+
+            // Grid helper
+            const grid = new THREE.GridHelper(200, 40, 0x000000, 0x000000);
+            grid.material.opacity = 0.2;
+            grid.material.transparent = true;
+            scene.add(grid);
+
+            // Skid Marks Ring
+            const ringGeo = new THREE.RingGeometry(CONFIG.donutRadius - 1.5, CONFIG.donutRadius + 1.5, 64);
+            const ringMat = new THREE.MeshBasicMaterial({ 
+                color: 0x111111, 
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.7
+            });
+            const skidMarks = new THREE.Mesh(ringGeo, ringMat);
+            skidMarks.rotation.x = -Math.PI / 2;
+            skidMarks.position.y = 0.02;
+            scene.add(skidMarks);
+
+            // 6. Build Car
+            buildCar();
+
+            // 7. Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+
+            // 8. Start Loop
+            requestAnimationFrame(animate);
+        }
+
+        function buildCar() {
+            carContainer = new THREE.Group();
+            scene.add(carContainer);
+
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0xe63946, flatShading: true }); // Red car
+            const cabinMat = new THREE.MeshPhongMaterial({ color: 0x1d3557 }); // Dark blue window
+            const wheelMat = new THREE.MeshPhongMaterial({ color: 0x111111 });
+
+            // Body
+            const chassisGeo = new THREE.BoxGeometry(2, 0.5, 4.2);
+            carBody = new THREE.Mesh(chassisGeo, bodyMat);
+            carBody.position.y = 0.6;
+            carBody.castShadow = true;
+            carContainer.add(carBody);
+
+            // Top Cabin
+            const cabinGeo = new THREE.BoxGeometry(1.7, 0.5, 2.2);
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(0, 0.5, -0.3);
+            cabin.castShadow = true;
+            carBody.add(cabin);
+
+            // Rear Wing
+            const wingGeo = new THREE.BoxGeometry(2, 0.05, 0.6);
+            const wing = new THREE.Mesh(wingGeo, bodyMat);
+            wing.position.set(0, 0.7, 1.9);
+            carBody.add(wing);
+
+            // Wing struts
+            const strutGeo = new THREE.BoxGeometry(0.1, 0.4, 0.1);
+            const strutL = new THREE.Mesh(strutGeo, bodyMat);
+            strutL.position.set(-0.6, 0.5, 1.9);
+            carBody.add(strutL);
+            const strutR = new THREE.Mesh(strutGeo, bodyMat);
+            strutR.position.set(0.6, 0.5, 1.9);
+            carBody.add(strutR);
+
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 32);
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const wheelPositions = [
+                { x: -1.1, z: 1.3 }, // Rear Left
+                { x: 1.1, z: 1.3 },  // Rear Right
+                { x: -1.1, z: -1.3 }, // Front Left
+                { x: 1.1, z: -1.3 }   // Front Right
+            ];
+
+            wheelPositions.forEach((pos) => {
+                const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                wheel.position.set(pos.x, 0.4, pos.z);
+                wheel.castShadow = true;
+                carContainer.add(wheel);
+                wheels.push(wheel);
+            });
+        }
+
+        // --- Smoke System ---
+        function createSmoke(x, z) {
+            const smokeGeo = new THREE.DodecahedronGeometry(0.1, 0); 
+            const smokeMat = new THREE.MeshBasicMaterial({
+                color: 0xdddddd,
+                transparent: true,
+                opacity: 0.5
+            });
+            const particle = new THREE.Mesh(smokeGeo, smokeMat);
+            
+            particle.position.set(x + (Math.random()-0.5)*0.5, 0.2, z + (Math.random()-0.5)*0.5);
+            particle.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+            
+            scene.add(particle);
+            
+            smokeParticles.push({
+                mesh: particle,
+                life: 1.0,
+                velocity: new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.1, (Math.random() - 0.5) * 0.1)
+            });
+        }
+
+        function updateSmoke() {
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const p = smokeParticles[i];
+                p.mesh.position.add(p.velocity);
+                p.mesh.rotation.x += 0.05;
+                
+                const scale = 1 + (1.0 - p.life) * 8;
+                p.mesh.scale.set(scale, scale, scale);
+                
+                p.life -= 0.02; // Faster fade
+                p.mesh.material.opacity = p.life * 0.5;
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    smokeParticles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- Animation ---
+        function animate(time) {
+            requestAnimationFrame(animate);
+
+            time *= 0.001; 
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            // 1. Move Car (Circle Logic)
+            const angle = -time * CONFIG.speed; 
+            const x = Math.cos(angle) * CONFIG.donutRadius;
+            const z = Math.sin(angle) * CONFIG.donutRadius;
+
+            carContainer.position.set(x, 0, z);
+            carContainer.rotation.y = angle + Math.PI - CONFIG.driftAngle;
+
+            // 2. Animate Wheels
+            wheels.forEach(w => w.rotation.x = -time * 15);
+            
+            // Counter steer
+            const steerAngle = CONFIG.driftAngle * 1.3; 
+            wheels[2].rotation.y = steerAngle;
+            wheels[3].rotation.y = steerAngle;
+
+            // 3. Smoke Logic
+            const rearLeft = new THREE.Vector3(-1.1, 0, 1.3);
+            const rearRight = new THREE.Vector3(1.1, 0, 1.3);
+            rearLeft.applyMatrix4(carContainer.matrixWorld);
+            rearRight.applyMatrix4(carContainer.matrixWorld);
+
+            for(let i=0; i<CONFIG.smokeRate; i++) {
+                createSmoke(rearLeft.x, rearLeft.z);
+                createSmoke(rearRight.x, rearRight.z);
+            }
+            updateSmoke();
+
+            // NOTE: No camera update code here. Camera is static.
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>

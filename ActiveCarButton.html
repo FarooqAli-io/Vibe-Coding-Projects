@@ -1,0 +1,347 @@
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Ultra Car Animation Upgrade+</title>
+
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #05070c;
+  }
+
+  canvas {
+    display: block;
+  }
+
+  .panel {
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+  }
+
+  .switch {
+    width: 95px;
+    height: 42px;
+    background: #1b2230;
+    border-radius: 30px;
+    position: relative;
+    cursor: pointer;
+  }
+
+  .knob {
+    width: 36px;
+    height: 36px;
+    background: #3b465c;
+    border-radius: 50%;
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    transition: 0.3s;
+  }
+
+  .switch.on {
+    background: #ffd34d;
+    box-shadow: 0 0 30px rgba(255, 211, 77, 0.3);
+  }
+
+  .switch.on .knob {
+    left: 55px;
+    background: #fff2c2;
+  }
+
+  /* POPUP */
+  #popup{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+  }
+
+  .popup-box{
+    background: #111827;
+    color: white;
+    padding: 25px 35px;
+    border-radius: 12px;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    box-shadow: 0 0 30px rgba(0,0,0,0.5);
+  }
+
+  .popup-box h2{
+    margin-top: 0;
+  }
+
+  .popup-box button{
+    margin-top: 15px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    background: #ffd34d;
+    font-weight: bold;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- POPUP -->
+<div id="popup">
+  <div class="popup-box">
+    <h2>Car Controls</h2>
+    <p>Press The Button To Start The Car</p>
+    <p>Hold Shift To Go Faster</p>
+    <p>Hold Backspace To Go Backwards</p>
+    <p>Hold Backspace + Shift To Go Backwards Faster</p>
+    <button id="closePopup">OK</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="switch" id="switch">
+    <div class="knob"></div>
+  </div>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+
+function resize(){
+  c.width = innerWidth;
+  c.height = innerHeight;
+}
+resize();
+addEventListener("resize", resize);
+
+// POPUP CLOSE
+document.getElementById("closePopup").onclick = () => {
+  document.getElementById("popup").style.display = "none";
+};
+
+// STATE
+let running = false;
+
+let x = -180;
+let speed = 0;
+let targetSpeed = 0;
+let turbo = 1;
+
+let roadOffset = 0;
+let wheelRot = 0;
+
+let smoke = [];
+
+// skyline buildings
+let buildings = Array.from({length: 25}, () => ({
+  x: Math.random() * 3000,
+  w: 60 + Math.random() * 120,
+  h: 80 + Math.random() * 300
+}));
+
+const switchEl = document.getElementById("switch");
+
+// FORWARD SWITCH
+switchEl.onclick = () => {
+  running = !running;
+  switchEl.classList.toggle("on");
+  targetSpeed = running ? 5 : 0;
+};
+
+// BACKWARD CONTROL
+let backward = false;
+
+addEventListener("keydown", e => {
+  if (e.key === "Backspace") {
+    e.preventDefault();
+    backward = true;
+  }
+
+  if (e.key === "Shift") turbo = 2.2;
+});
+
+addEventListener("keyup", e => {
+  if (e.key === "Backspace") backward = false;
+  if (e.key === "Shift") turbo = 1;
+});
+
+function groundY(){
+  return c.height * 0.72;
+}
+
+// SMOKE
+function spawnSmoke(){
+  smoke.push({
+    x: x + 10,
+    y: groundY() + 14,
+    r: 10,
+    a: 0.2
+  });
+}
+
+function drawSmoke(){
+  for(let i=0;i<smoke.length;i++){
+    let s = smoke[i];
+
+    let g = ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,s.r);
+    g.addColorStop(0, `rgba(255,255,255,${s.a})`);
+    g.addColorStop(1, "transparent");
+
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fill();
+
+    s.x -= 0.6;
+    s.y -= 0.25;
+    s.r += 0.12;
+    s.a -= 0.004;
+
+    if(s.a <= 0){
+      smoke.splice(i,1);
+      i--;
+    }
+  }
+}
+
+// SKYLINE
+function drawSkyline(){
+  const baseY = groundY() - 80;
+
+  ctx.fillStyle = "#0b1020";
+
+  buildings.forEach(b=>{
+    let bx = b.x - roadOffset * 0.2;
+    let xPos = (bx % (c.width + 400)) - 200;
+
+    ctx.fillRect(xPos, baseY - b.h, b.w, b.h);
+  });
+}
+
+// ROAD
+function drawRoad(){
+  const y = groundY() + 30;
+
+  ctx.fillStyle = "#0a0e14";
+  ctx.fillRect(0,y,c.width,c.height-y);
+
+  ctx.strokeStyle = "#2a3442";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([25, 25]);
+
+  for(let i=0;i<2;i++){
+    ctx.beginPath();
+    ctx.moveTo(0, y + 40 + i*60);
+    ctx.lineTo(c.width, y + 40 + i*60);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#ffd34d";
+  ctx.setLineDash([30, 20]);
+  ctx.lineDashOffset = -roadOffset;
+
+  ctx.beginPath();
+  ctx.moveTo(0, y + 70);
+  ctx.lineTo(c.width, y + 70);
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+}
+
+// CAR
+function drawCar(){
+  const y = groundY();
+  const bounce = Math.sin(Date.now()*0.02) * 1.2;
+
+  if(running){
+    ctx.fillStyle = "rgba(255,255,200,0.15)";
+    ctx.beginPath();
+    ctx.moveTo(x+120, y);
+    ctx.lineTo(x+260, y-30);
+    ctx.lineTo(x+260, y+60);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  round(x+10, y+22, 120, 10, 6);
+
+  ctx.fillStyle = running ? "#ffd34d" : "#cbd5e1";
+  round(x, y+bounce, 130, 24, 6);
+
+  ctx.fillStyle = running ? "#ffeaa0" : "#94a3b8";
+  round(x+55, y-14+bounce, 60, 16, 5);
+
+  wheel(x+30, y+24);
+  wheel(x+100, y+24);
+
+  wheelRot += speed;
+}
+
+function wheel(wx,wy){
+  ctx.fillStyle = "#0b0f14";
+  ctx.beginPath();
+  ctx.arc(wx,wy,8,0,Math.PI*2);
+  ctx.fill();
+}
+
+function round(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);
+  ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+r);
+  ctx.fill();
+}
+
+// LOOP
+function animate(){
+  requestAnimationFrame(animate);
+
+  ctx.clearRect(0,0,c.width,c.height);
+
+  let g = ctx.createLinearGradient(0,0,0,c.height);
+  g.addColorStop(0,"#04060b");
+  g.addColorStop(1,"#0b1220");
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,c.width,c.height);
+
+  let desired = 0;
+
+  if (running) desired = 5;
+  if (backward) desired = -3;
+
+  speed += (desired * turbo - speed) * 0.05;
+
+  if(Math.abs(speed) > 0.2){
+    x += speed;
+    roadOffset += speed*2;
+
+    if(Math.random() < 0.3) spawnSmoke();
+  }
+
+  drawSkyline();
+  drawRoad();
+  drawSmoke();
+  drawCar();
+}
+
+animate();
+</script>
+
+</body>
+</html>
+```

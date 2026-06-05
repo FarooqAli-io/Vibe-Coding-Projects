@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Rain Matrix - Cyberpunk Code</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000000;
+            overflow: hidden;
+            height: 100vh;
+            font-family: 'Courier New', monospace;
+            cursor: none;
+        }
+
+        .matrix-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Digital Rain Columns */
+        .rain-column {
+            position: absolute;
+            top: -100vh;
+            color: #00ff00;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ff00;
+            animation: rainFall linear infinite;
+        }
+
+        .rain-column:nth-child(1) { left: 5%; animation-duration: 3s; animation-delay: 0s; }
+        .rain-column:nth-child(2) { left: 15%; animation-duration: 4s; animation-delay: 0.5s; }
+        .rain-column:nth-child(3) { left: 25%; animation-duration: 2.5s; animation-delay: 1s; }
+        .rain-column:nth-child(4) { left: 35%; animation-duration: 3.5s; animation-delay: 1.5s; }
+        .rain-column:nth-child(5) { left: 45%; animation-duration: 2s; animation-delay: 2s; }
+        .rain-column:nth-child(6) { left: 55%; animation-duration: 4.5s; animation-delay: 0.3s; }
+        .rain-column:nth-child(7) { left: 65%; animation-duration: 3.2s; animation-delay: 1.2s; }
+        .rain-column:nth-child(8) { left: 75%; animation-duration: 2.8s; animation-delay: 0.8s; }
+        .rain-column:nth-child(9) { left: 85%; animation-duration: 3.8s; animation-delay: 1.8s; }
+        .rain-column:nth-child(10) { left: 95%; animation-duration: 2.3s; animation-delay: 0.2s; }
+
+        @keyframes rainFall {
+            0% {
+                transform: translateY(-100vh);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh);
+                opacity: 0;
+            }
+        }
+
+        /* Glitch Effects */
+        .glitch-layer {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, 
+                transparent 0%, 
+                rgba(0, 255, 0, 0.1) 20%, 
+                transparent 40%, 
+                rgba(0, 255, 0, 0.1) 60%, 
+                transparent 80%, 
+                rgba(0, 255, 0, 0.1) 100%);
+            animation: glitchScan 8s ease-in-out infinite;
+        }
+
+        @keyframes glitchScan {
+            0%, 100% {
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            50% {
+                transform: translateX(100%);
+                opacity: 0.3;
+            }
+        }
+
+        /* Binary Particles */
+        .binary-particle {
+            position: absolute;
+            color: #00ff00;
+            font-size: 16px;
+            text-shadow: 0 0 8px #00ff00;
+            animation: binaryFloat 6s ease-in-out infinite;
+        }
+
+        .binary-particle:nth-child(1) { top: 20%; left: 10%; animation-delay: 0s; }
+        .binary-particle:nth-child(2) { top: 60%; left: 85%; animation-delay: 1s; }
+        .binary-particle:nth-child(3) { top: 40%; left: 5%; animation-delay: 2s; }
+        .binary-particle:nth-child(4) { top: 80%; left: 90%; animation-delay: 3s; }
+        .binary-particle:nth-child(5) { top: 10%; left: 50%; animation-delay: 4s; }
+
+        @keyframes binaryFloat {
+            0%, 100% {
+                transform: translate(0, 0) scale(1);
+                opacity: 0.8;
+            }
+            25% {
+                transform: translate(30px, -20px) scale(1.2);
+                opacity: 1;
+            }
+            50% {
+                transform: translate(-20px, 40px) scale(0.8);
+                opacity: 0.4;
+            }
+            75% {
+                transform: translate(50px, 10px) scale(1.1);
+                opacity: 0.9;
+            }
+        }
+
+        /* Code Blocks */
+        .code-block {
+            position: absolute;
+            width: 200px;
+            height: 100px;
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            animation: codePulse 5s ease-in-out infinite;
+        }
+
+        .code-block:nth-child(1) {
+            top: 30%;
+            left: 20%;
+            animation-delay: 0s;
+        }
+
+        .code-block:nth-child(2) {
+            top: 70%;
+            left: 70%;
+            animation-delay: 2s;
+        }
+
+        @keyframes codePulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 0.3;
+                box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+            }
+            50% {
+                transform: scale(1.1);
+                opacity: 0.6;
+                box-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+            }
+        }
+
+        /* Digital Grid */
+        .digital-grid {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 0, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 0, 0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridFlicker 4s ease-in-out infinite;
+        }
+
+        @keyframes gridFlicker {
+            0%, 100% {
+                opacity: 0.1;
+            }
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        /* Custom Cursor */
+        .matrix-cursor {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, 
+                rgba(0, 255, 0, 0.9) 0%, 
+                rgba(0, 255, 0, 0.6) 50%, 
+                transparent 100%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transition: all 0.1s ease;
+        }
+
+        .matrix-cursor::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle, 
+                rgba(0, 255, 0, 0.3) 0%, 
+                transparent 70%);
+            border-radius: 50%;
+            animation: cursorPulse 2s ease-out infinite;
+        }
+
+        @keyframes cursorPulse {
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(2);
+                opacity: 0;
+            }
+        }
+
+        /* Title */
+        .title {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(0, 255, 0, 0.1);
+            font-size: 2.5rem;
+            font-weight: bold;
+            text-align: center;
+            z-index: -1;
+            text-shadow: 0 0 30px rgba(0, 255, 0, 0.4);
+            animation: titleGlitch 6s ease-in-out infinite;
+        }
+
+        @keyframes titleGlitch {
+            0%, 100% {
+                text-shadow: 0 0 30px rgba(0, 255, 0, 0.4);
+            }
+            50% {
+                text-shadow: 0 0 60px rgba(0, 255, 0, 0.8);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .title {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="matrix-cursor"></div>
+    <div class="matrix-container">
+        <!-- Digital Grid -->
+        <div class="digital-grid"></div>
+
+        <!-- Glitch Layer -->
+        <div class="glitch-layer"></div>
+
+        <!-- Digital Rain Columns -->
+        <div class="rain-column">01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00</div>
+        <div class="rain-column">10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11</div>
+        <div class="rain-column">11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10</div>
+        <div class="rain-column">00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01</div>
+        <div class="rain-column">01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00</div>
+        <div class="rain-column">10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11</div>
+        <div class="rain-column">11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10</div>
+        <div class="rain-column">00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01</div>
+        <div class="rain-column">01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00 01 10 11 00</div>
+        <div class="rain-column">10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11 10 01 00 11</div>
+
+        <!-- Binary Particles -->
+        <div class="binary-particle">1</div>
+        <div class="binary-particle">0</div>
+        <div class="binary-particle">1</div>
+        <div class="binary-particle">0</div>
+        <div class="binary-particle">1</div>
+
+        <!-- Code Blocks -->
+        <div class="code-block"></div>
+        <div class="code-block"></div>
+
+        <!-- Title -->
+        <div class="title">DIGITAL RAIN MATRIX</div>
+    </div>
+
+    <script>
+        // Custom cursor
+        document.addEventListener('mousemove', (e) => {
+            const cursor = document.querySelector('.matrix-cursor');
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+        });
+
+        // Hide default cursor
+        document.addEventListener('mouseenter', () => {
+            document.body.style.cursor = 'none';
+        });
+
+        // Interactive matrix effects
+        const matrixContainer = document.querySelector('.matrix-container');
+        const rainColumns = document.querySelectorAll('.rain-column');
+        const binaryParticles = document.querySelectorAll('.binary-particle');
+
+        matrixContainer.addEventListener('mousemove', (e) => {
+            const rect = matrixContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Rain columns respond to mouse
+            rainColumns.forEach((column, index) => {
+                const columnRect = column.getBoundingClientRect();
+                const columnX = columnRect.left + columnRect.width / 2 - rect.left;
+                const columnY = columnRect.top + columnRect.height / 2 - rect.top;
+                
+                const distance = Math.sqrt((x - columnX) ** 2 + (y - columnY) ** 2);
+                const maxDistance = 150;
+                
+                if (distance < maxDistance) {
+                    const intensity = (maxDistance - distance) / maxDistance;
+                    const brightness = 1 + intensity * 0.5;
+                    column.style.filter = `brightness(${brightness})`;
+                    column.style.textShadow = `0 0 ${10 + intensity * 10}px #00ff00`;
+                } else {
+                    column.style.filter = 'brightness(1)';
+                    column.style.textShadow = '0 0 10px #00ff00';
+                }
+            });
+
+            // Binary particles follow mouse
+            binaryParticles.forEach((particle, index) => {
+                const delay = index * 0.1;
+                setTimeout(() => {
+                    const targetX = x + (Math.random() - 0.5) * 30;
+                    const targetY = y + (Math.random() - 0.5) * 30;
+                    particle.style.left = targetX + 'px';
+                    particle.style.top = targetY + 'px';
+                }, delay * 1000);
+            });
+        });
+
+        // Create additional matrix effects
+        function createMatrixEffects() {
+            // Add random binary characters
+            for (let i = 0; i < 3; i++) {
+                const binaryChar = document.createElement('div');
+                binaryChar.className = 'binary-particle';
+                binaryChar.textContent = Math.random() > 0.5 ? '1' : '0';
+                binaryChar.style.left = Math.random() * 80 + 10 + '%';
+                binaryChar.style.top = Math.random() * 80 + 10 + '%';
+                binaryChar.style.animationDelay = Math.random() * 3 + 's';
+                matrixContainer.appendChild(binaryChar);
+            }
+        }
+
+        // Update matrix effects periodically
+        setInterval(createMatrixEffects, 4000);
+        createMatrixEffects();
+
+        // Matrix interaction on click
+        matrixContainer.addEventListener('click', (e) => {
+            const rect = matrixContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Create glitch effect
+            const glitch = document.createElement('div');
+            glitch.style.position = 'absolute';
+            glitch.style.left = x + 'px';
+            glitch.style.top = y + 'px';
+            glitch.style.width = '20px';
+            glitch.style.height = '20px';
+            glitch.style.background = 'radial-gradient(circle, rgba(0, 255, 0, 1) 0%, transparent 100%)';
+            glitch.style.borderRadius = '50%';
+            glitch.style.animation = 'glitchEffect 1s ease-out forwards';
+            matrixContainer.appendChild(glitch);
+            
+            setTimeout(() => {
+                glitch.remove();
+            }, 1000);
+        });
+
+        // Add glitch effect animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes glitchEffect {
+                0% {
+                    transform: scale(0) rotate(0deg);
+                    opacity: 1;
+                }
+                50% {
+                    transform: scale(2) rotate(180deg);
+                    opacity: 0.8;
+                }
+                100% {
+                    transform: scale(0) rotate(360deg);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

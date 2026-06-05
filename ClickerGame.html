@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Clicker - Galactic Empire</title>
+    <style>
+        :root {
+            --primary:#6c5ce7;--primary-dark:#5a4bd1;--primary-light:#a29bfe;
+            --secondary:#00cec9;--secondary-dark:#00b5b0;
+            --accent:#fd79a8;--accent-dark:#e84393;
+            --gold:#fdcb6e;--gold-dark:#f0b132;
+            --danger:#ff7675;--success:#55efc4;
+            --bg-dark:#0a0a1a;--bg-card:#141432;--bg-card-hover:#1a1a40;--bg-panel:#0f0f28;
+            --text-primary:#ffffff;--text-secondary:#b2b2d8;--text-muted:#6c6c9c;
+            --border:#2a2a5a;--border-light:#3a3a6a;--shadow:rgba(0,0,0,0.4);
+            --glow-primary:rgba(108,92,231,0.4);--glow-secondary:rgba(0,206,201,0.4);
+            --glow-accent:rgba(253,121,168,0.4);--glow-gold:rgba(253,203,110,0.4);
+            --radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:24px;
+            --transition:all 0.3s cubic-bezier(0.4,0,0.2,1);
+            --font-main:'Segoe UI',system-ui,-apple-system,sans-serif;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:var(--font-main);background:var(--bg-dark);color:var(--text-primary);overflow:hidden;height:100vh;width:100vw;user-select:none}
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg-dark)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+        @keyframes scaleIn{from{opacity:0;transform:scale(0.8)}to{opacity:1;transform:scale(1)}}
+        @keyframes slideInRight{from{opacity:0;transform:translateX(50px)}to{opacity:1;transform:translateX(0)}}
+        @keyframes rotate{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+        @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+        @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+        @keyframes starFloat{0%{transform:translateY(100vh) rotate(0deg);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(-100vh) rotate(720deg);opacity:0}}
+        @keyframes clickBurst{0%{transform:scale(0);opacity:1}100%{transform:scale(2);opacity:0}}
+        @keyframes numberFloat{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-80px) scale(0.5)}}
+        @keyframes borderGlow{0%,100%{border-color:var(--primary)}33%{border-color:var(--secondary)}66%{border-color:var(--accent)}}
+        @keyframes gemShine{0%{filter:brightness(1)}50%{filter:brightness(1.3)}100%{filter:brightness(1)}}
+        @keyframes pulseGlow{0%,100%{box-shadow:0 0 20px var(--glow-accent)}50%{box-shadow:0 0 40px var(--glow-accent),0 0 60px var(--glow-accent)}}
+        @keyframes achSlideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+        @keyframes achSlideOut{from{transform:translateX(0);opacity:1}to{transform:translateX(120%);opacity:0}}
+
+        #particles-container{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+        .particle{position:absolute;width:3px;height:3px;background:var(--primary-light);border-radius:50%;animation:starFloat linear infinite;opacity:0}
+
+        #loading-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg-dark);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10000;transition:opacity 0.5s ease}
+        #loading-screen.hidden{opacity:0;pointer-events:none}
+        .loading-logo{font-size:48px;margin-bottom:10px;animation:float 2s ease-in-out infinite}
+        .loading-title{font-size:36px;font-weight:800;background:linear-gradient(135deg,var(--primary),var(--secondary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:40px}
+        .loading-bar-container{width:300px;height:6px;background:var(--bg-card);border-radius:3px;overflow:hidden;margin-bottom:20px}
+        .loading-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--secondary));border-radius:3px;transition:width 0.3s ease}
+        .loading-text{color:var(--text-muted);font-size:14px}
+
+        #main-menu{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg-dark);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:9000}
+        #main-menu.active{display:flex;animation:fadeIn 0.5s ease}
+        .menu-background{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at center,rgba(108,92,231,0.1) 0%,transparent 70%),radial-gradient(ellipse at 20% 80%,rgba(0,206,201,0.08) 0%,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(253,121,168,0.08) 0%,transparent 50%)}
+        .menu-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:16px}
+        .menu-logo{font-size:80px;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 20px var(--glow-primary))}
+        .menu-title{font-size:52px;font-weight:900;letter-spacing:-2px;background:linear-gradient(135deg,#fff,var(--primary-light),var(--secondary),var(--accent));background-size:300% 300%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:shimmer 4s ease-in-out infinite;margin-bottom:4px}
+        .menu-subtitle{font-size:16px;color:var(--text-muted);letter-spacing:6px;text-transform:uppercase;margin-bottom:40px}
+        .menu-btn{width:280px;padding:16px 32px;border:2px solid var(--border);background:var(--bg-card);color:var(--text-primary);font-size:16px;font-weight:700;letter-spacing:1px;border-radius:var(--radius-md);cursor:pointer;transition:var(--transition);display:flex;align-items:center;justify-content:center;gap:12px;position:relative;overflow:hidden}
+        .menu-btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.05),transparent);transition:left 0.5s ease}
+        .menu-btn:hover::before{left:100%}
+        .menu-btn:hover{border-color:var(--primary);background:var(--bg-card-hover);transform:translateY(-2px);box-shadow:0 8px 25px var(--shadow),0 0 20px var(--glow-primary)}
+        .menu-btn.primary{background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-color:var(--primary)}
+        .menu-btn.primary:hover{background:linear-gradient(135deg,var(--primary-light),var(--primary));box-shadow:0 8px 30px var(--glow-primary)}
+        .menu-version{position:absolute;bottom:20px;color:var(--text-muted);font-size:12px}
+
+        #game-container{display:none;width:100%;height:100%;position:relative}
+        #game-container.active{display:flex;animation:fadeIn 0.5s ease}
+
+        .top-bar{position:fixed;top:0;left:0;width:100%;height:60px;background:var(--bg-panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:100;backdrop-filter:blur(10px)}
+        .top-bar-left{display:flex;align-items:center;gap:20px}
+        .game-logo{display:flex;align-items:center;gap:10px;cursor:pointer;transition:var(--transition)}
+        .game-logo:hover{transform:scale(1.05)}
+        .game-logo-icon{font-size:28px;filter:drop-shadow(0 0 8px var(--glow-primary))}
+        .game-logo-text{font-size:18px;font-weight:800;background:linear-gradient(135deg,var(--primary-light),var(--secondary));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .resource-display{display:flex;align-items:center;gap:16px}
+        .resource-item{display:flex;align-items:center;gap:8px;background:var(--bg-card);padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--border)}
+        .resource-icon{font-size:18px}
+        .resource-info{display:flex;flex-direction:column}
+        .resource-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+        .resource-value{font-size:16px;font-weight:700;color:var(--gold)}
+        .resource-value.gems{color:var(--accent)}
+        .resource-per-sec{font-size:11px;color:var(--success)}
+        .top-bar-right{display:flex;align-items:center;gap:8px}
+        .top-btn{width:40px;height:40px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-card);color:var(--text-secondary);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:var(--transition)}
+        .top-btn:hover{border-color:var(--primary);color:var(--primary-light);background:var(--bg-card-hover)}
+
+        .sidebar{position:fixed;left:0;top:60px;width:70px;height:calc(100% - 60px);background:var(--bg-panel);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:8px;z-index:90}
+        .nav-btn{width:48px;height:48px;border-radius:var(--radius-md);border:none;background:transparent;color:var(--text-muted);font-size:20px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:var(--transition);position:relative}
+        .nav-btn span{font-size:8px;letter-spacing:0.5px;text-transform:uppercase;font-weight:600}
+        .nav-btn:hover{color:var(--text-primary);background:var(--bg-card)}
+        .nav-btn.active{color:var(--primary-light);background:rgba(108,92,231,0.15)}
+        .nav-btn.active::before{content:'';position:absolute;left:-11px;top:50%;transform:translateY(-50%);width:3px;height:24px;background:var(--primary);border-radius:0 3px 3px 0}
+        .nav-divider{width:32px;height:1px;background:var(--border);margin:4px 0}
+
+        .main-content{margin-left:70px;margin-top:60px;width:calc(100% - 70px);height:calc(100% - 60px);overflow:hidden;position:relative}
+        .page{display:none;width:100%;height:100%;overflow-y:auto;padding:24px}
+        .page.active{display:block;animation:fadeIn 0.3s ease}
+        .page-header{margin-bottom:24px}
+        .page-title{font-size:28px;font-weight:800;margin-bottom:4px}
+        .page-description{color:var(--text-muted);font-size:14px}
+
+        .home-layout{display:grid;grid-template-columns:1fr 360px;gap:24px;height:100%}
+        .click-area{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+        .click-orb-container{position:relative;margin-bottom:32px}
+        .click-orb-ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:220px;height:220px;border:2px solid var(--border);border-radius:50%;animation:rotate 20s linear infinite}
+        .click-orb-ring::before{content:'';position:absolute;top:-4px;left:50%;width:8px;height:8px;background:var(--primary);border-radius:50%;box-shadow:0 0 10px var(--glow-primary)}
+        .click-orb-ring-2{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:260px;height:260px;border:1px solid rgba(108,92,231,0.2);border-radius:50%;animation:rotate 30s linear infinite reverse}
+        .click-orb-ring-2::before{content:'';position:absolute;top:-3px;left:50%;width:6px;height:6px;background:var(--secondary);border-radius:50%;box-shadow:0 0 10px var(--glow-secondary)}
+        .click-orb{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--primary-light),var(--primary),var(--primary-dark));cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:64px;transition:transform 0.1s ease;box-shadow:0 0 40px var(--glow-primary),inset 0 0 40px rgba(0,0,0,0.3);position:relative;z-index:2}
+        .click-orb:hover{transform:scale(1.05)}.click-orb:active{transform:scale(0.95)}
+        .click-orb.skin-fire{background:radial-gradient(circle at 35% 35%,#ff9a76,#ff6348,#c0392b);box-shadow:0 0 40px rgba(255,99,72,0.5),inset 0 0 40px rgba(0,0,0,0.3)}
+        .click-orb.skin-ice{background:radial-gradient(circle at 35% 35%,#74b9ff,#0984e3,#0652DD);box-shadow:0 0 40px rgba(9,132,227,0.5),inset 0 0 40px rgba(0,0,0,0.3)}
+        .click-orb.skin-nature{background:radial-gradient(circle at 35% 35%,#55efc4,#00b894,#00695c);box-shadow:0 0 40px rgba(0,184,148,0.5),inset 0 0 40px rgba(0,0,0,0.3)}
+        .click-orb.skin-dark{background:radial-gradient(circle at 35% 35%,#636e72,#2d3436,#000);box-shadow:0 0 40px rgba(45,52,54,0.5),inset 0 0 40px rgba(0,0,0,0.5)}
+        .click-orb.skin-gold{background:radial-gradient(circle at 35% 35%,#ffeaa7,#fdcb6e,#f39c12);box-shadow:0 0 40px var(--glow-gold),inset 0 0 40px rgba(0,0,0,0.2)}
+        .click-orb.skin-rainbow{background:conic-gradient(#ff6b6b,#feca57,#48dbfb,#ff9ff3,#54a0ff,#5f27cd,#ff6b6b);box-shadow:0 0 40px rgba(255,107,107,0.3),inset 0 0 40px rgba(0,0,0,0.2)}
+        .click-power-text{font-size:18px;color:var(--text-secondary);margin-bottom:8px}
+        .click-power-value{font-size:32px;font-weight:800;color:var(--gold);margin-bottom:4px}
+        .click-per-sec{font-size:14px;color:var(--success)}
+        .click-number{position:absolute;font-size:24px;font-weight:800;color:var(--gold);pointer-events:none;animation:numberFloat 1s ease-out forwards;z-index:10;text-shadow:0 0 10px var(--glow-gold)}
+        .click-burst{position:absolute;width:180px;height:180px;border:2px solid var(--primary-light);border-radius:50%;pointer-events:none;animation:clickBurst 0.5s ease-out forwards;z-index:1}
+
+        .prestige-section{width:100%;max-width:520px;margin-top:20px}
+        .prestige-card{background:linear-gradient(135deg,rgba(108,92,231,0.12),rgba(253,121,168,0.12));border:2px solid var(--border);border-radius:var(--radius-lg);padding:24px;transition:var(--transition)}
+        .prestige-card.ready{border-color:var(--accent);animation:borderGlow 4s ease-in-out infinite}
+        .prestige-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:16px;flex-wrap:wrap}
+        .prestige-card-title{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+        .prestige-card-gems{display:flex;align-items:center;gap:8px;font-size:24px;font-weight:800;color:var(--accent)}
+        .prestige-card-gems.zero{color:var(--text-muted);font-size:16px}
+        .prestige-progress-section{margin-bottom:16px}
+        .prestige-progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:6px}
+        .prestige-progress-bar{width:100%;height:8px;background:var(--bg-dark);border-radius:4px;overflow:hidden}
+        .prestige-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent-dark),var(--accent),var(--primary-light));border-radius:4px;transition:width 0.5s ease}
+        .prestige-details{font-size:12px;color:var(--text-muted);margin-bottom:16px;line-height:1.6}
+        .prestige-details strong{color:var(--text-secondary)}
+        .prestige-action-btn{width:100%;padding:16px;border:none;border-radius:var(--radius-md);font-size:16px;font-weight:700;cursor:pointer;transition:var(--transition);letter-spacing:0.5px}
+        .prestige-action-btn.ready{background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:white;animation:pulseGlow 2s ease-in-out infinite}
+        .prestige-action-btn.ready:hover{transform:translateY(-2px);filter:brightness(1.1)}
+        .prestige-action-btn.locked{background:var(--bg-card);color:var(--text-muted);border:1px solid var(--border);cursor:default;pointer-events:none}
+
+        .side-panel{background:var(--bg-panel);border-radius:var(--radius-lg);border:1px solid var(--border);padding:20px;overflow-y:auto;height:calc(100vh - 108px)}
+        .side-panel-title{font-size:16px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+        .quick-upgrade-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;margin-bottom:8px;cursor:pointer;transition:var(--transition);display:flex;align-items:center;gap:12px}
+        .quick-upgrade-card:hover{border-color:var(--primary);background:var(--bg-card-hover);transform:translateX(4px)}
+        .quick-upgrade-card.locked{opacity:0.5;cursor:not-allowed}
+        .quick-upgrade-card.locked:hover{transform:none;border-color:var(--border);background:var(--bg-card)}
+        .quick-upgrade-card.maxed{border-color:var(--gold-dark);opacity:0.7}
+        .upgrade-icon-box{width:44px;height:44px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+        .upgrade-icon-box.type-click{background:rgba(253,203,110,0.15)}.upgrade-icon-box.type-auto{background:rgba(0,206,201,0.15)}.upgrade-icon-box.type-mult{background:rgba(253,121,168,0.15)}.upgrade-icon-box.type-special{background:rgba(108,92,231,0.15)}
+        .upgrade-info{flex:1;min-width:0}
+        .upgrade-name{font-size:14px;font-weight:700;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .upgrade-desc{font-size:11px;color:var(--text-muted);margin-bottom:4px}
+        .upgrade-level{font-size:11px;color:var(--text-secondary)}
+        .upgrade-cost{font-size:13px;font-weight:700;color:var(--gold);white-space:nowrap}
+        .upgrade-cost.cant-afford{color:var(--danger)}
+
+        .upgrades-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+        .upgrade-card-full{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;transition:var(--transition);cursor:pointer}
+        .upgrade-card-full:hover{border-color:var(--primary);transform:translateY(-4px);box-shadow:0 12px 30px var(--shadow)}
+        .upgrade-card-full.locked{opacity:0.4;cursor:not-allowed}.upgrade-card-full.locked:hover{transform:none;border-color:var(--border);box-shadow:none}
+        .upgrade-card-header{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+        .upgrade-card-icon{width:56px;height:56px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;font-size:28px}
+        .upgrade-card-title-area{flex:1}.upgrade-card-title{font-size:18px;font-weight:700}.upgrade-card-subtitle{font-size:12px;color:var(--text-muted)}
+        .upgrade-card-body{margin-bottom:14px}.upgrade-card-desc{font-size:13px;color:var(--text-secondary);line-height:1.5}
+        .upgrade-card-stats{display:flex;justify-content:space-between;align-items:center;gap:12px}
+        .upgrade-card-level{font-size:14px;font-weight:600}
+        .upgrade-progress-bar{flex:1;height:6px;background:var(--bg-dark);border-radius:3px;overflow:hidden}
+        .upgrade-progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--secondary));border-radius:3px;transition:width 0.3s ease}
+        .upgrade-card-cost{font-size:16px;font-weight:700;color:var(--gold)}.upgrade-card-cost.cant-afford{color:var(--danger)}
+        .upgrade-card-maxed{text-align:center;color:var(--gold);font-weight:700;font-size:14px;padding:8px;background:rgba(253,203,110,0.1);border-radius:var(--radius-sm)}
+        .filter-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+        .filter-tab{padding:8px 20px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-card);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;transition:var(--transition)}
+        .filter-tab:hover{border-color:var(--primary);color:var(--text-primary)}.filter-tab.active{background:var(--primary);border-color:var(--primary);color:white}
+
+        .gem-shop-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
+        .gem-balance{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(253,121,168,0.15),rgba(108,92,231,0.15));border:1px solid var(--accent);border-radius:var(--radius-md);padding:12px 24px;animation:gemShine 3s ease-in-out infinite}
+        .gem-balance-icon{font-size:28px}.gem-balance-info{display:flex;flex-direction:column}
+        .gem-balance-label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+        .gem-balance-value{font-size:24px;font-weight:800;color:var(--accent)}
+        .shop-category{margin-bottom:32px}
+        .shop-category-title{font-size:20px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+        .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+        .shop-item{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;transition:var(--transition);cursor:pointer;position:relative;overflow:hidden}
+        .shop-item:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 10px 30px var(--shadow)}
+        .shop-item.purchased{border-color:var(--success);opacity:0.6;cursor:default}.shop-item.purchased:hover{transform:none;box-shadow:none}
+        .shop-item.cant-afford{opacity:0.5}.shop-item.cant-afford:hover{transform:none;cursor:not-allowed;border-color:var(--border);box-shadow:none}
+        .shop-item-header{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+        .shop-item-icon{width:52px;height:52px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+        .shop-item-icon.boost{background:rgba(0,206,201,0.15)}.shop-item-icon.perm{background:rgba(253,203,110,0.15)}.shop-item-icon.cosm{background:rgba(108,92,231,0.15)}
+        .shop-item-title{font-size:16px;font-weight:700}
+        .shop-item-tag{font-size:9px;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:4px;font-weight:700;display:inline-block;margin-top:3px}
+        .shop-item-tag.permanent{background:rgba(253,121,168,0.2);color:var(--accent)}.shop-item-tag.consumable{background:rgba(0,206,201,0.2);color:var(--secondary)}.shop-item-tag.one-time{background:rgba(253,203,110,0.2);color:var(--gold)}
+        .shop-item-desc{font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.5}
+        .shop-item-footer{display:flex;align-items:center;justify-content:space-between}
+        .shop-item-price{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:800;color:var(--accent)}
+        .shop-item-status{font-size:12px;font-weight:700}
+        .shop-item-purchased-badge{position:absolute;top:12px;right:-28px;background:var(--success);color:var(--bg-dark);font-size:9px;font-weight:800;padding:4px 36px;transform:rotate(45deg)}
+
+        .skins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+        .skin-card{background:var(--bg-card);border:2px solid var(--border);border-radius:var(--radius-lg);padding:24px;text-align:center;cursor:pointer;transition:var(--transition);position:relative;overflow:hidden}
+        .skin-card:hover{border-color:var(--primary);transform:translateY(-4px);box-shadow:0 12px 30px var(--shadow)}
+        .skin-card.active{border-color:var(--gold);box-shadow:0 0 20px var(--glow-gold)}
+        .skin-card.active::after{content:'✓ EQUIPPED';position:absolute;top:10px;right:-30px;background:var(--gold);color:var(--bg-dark);font-size:9px;font-weight:800;padding:4px 36px;transform:rotate(45deg)}
+        .skin-card.locked{opacity:0.6}
+        .skin-preview{width:80px;height:80px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:36px}
+        .skin-name{font-size:16px;font-weight:700;margin-bottom:4px}
+        .skin-rarity{font-size:11px;text-transform:uppercase;letter-spacing:2px;font-weight:700;margin-bottom:12px}
+        .skin-rarity.common{color:var(--text-muted)}.skin-rarity.uncommon{color:var(--success)}.skin-rarity.rare{color:#74b9ff}.skin-rarity.epic{color:var(--primary-light)}.skin-rarity.legendary{color:var(--gold)}
+        .skin-price{font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}.skin-price.owned{color:var(--success)}
+
+        .achievements-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+        .achievement-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;display:flex;align-items:center;gap:16px}
+        .achievement-card.unlocked{border-color:var(--gold-dark);background:rgba(253,203,110,0.05)}
+        .achievement-card.locked{opacity:0.5}
+        .achievement-icon{width:50px;height:50px;border-radius:var(--radius-md);background:var(--bg-dark);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+        .achievement-card.unlocked .achievement-icon{background:rgba(253,203,110,0.15)}
+        .achievement-info{flex:1}.achievement-name{font-size:15px;font-weight:700;margin-bottom:2px}
+        .achievement-desc{font-size:12px;color:var(--text-muted);margin-bottom:6px}
+        .achievement-progress{width:100%;height:4px;background:var(--bg-dark);border-radius:2px;overflow:hidden}
+        .achievement-progress-fill{height:100%;background:linear-gradient(90deg,var(--gold-dark),var(--gold));border-radius:2px;transition:width 0.3s ease}
+        .achievement-reward{font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap}
+
+        .stats-layout{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+        .stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px}
+        .stat-card-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+        .stat-card-icon{width:44px;height:44px;border-radius:var(--radius-sm);background:rgba(108,92,231,0.15);display:flex;align-items:center;justify-content:center;font-size:22px}
+        .stat-card-title{font-size:14px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:600}
+        .stat-value{font-size:32px;font-weight:800;margin-bottom:4px}.stat-detail{font-size:13px;color:var(--text-muted)}
+        .stat-list{list-style:none}.stat-list li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}
+        .stat-list li:last-child{border-bottom:none}.stat-list-label{color:var(--text-secondary)}.stat-list-value{font-weight:700}
+
+        .settings-section{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;margin-bottom:16px}
+        .settings-section-title{font-size:18px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+        .setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)}.setting-row:last-child{border-bottom:none}
+        .setting-info{flex:1}.setting-label{font-size:15px;font-weight:600;margin-bottom:2px}.setting-desc{font-size:12px;color:var(--text-muted)}
+        .toggle-switch{width:48px;height:26px;border-radius:13px;background:var(--border);cursor:pointer;position:relative;transition:var(--transition);flex-shrink:0}
+        .toggle-switch.active{background:var(--primary)}
+        .toggle-switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:white;transition:var(--transition)}
+        .toggle-switch.active::after{left:25px}
+        .range-slider{width:120px;-webkit-appearance:none;height:6px;border-radius:3px;background:var(--border);outline:none}
+        .range-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--primary);cursor:pointer}
+        .setting-btn{padding:10px 24px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-dark);color:var(--text-primary);font-size:13px;font-weight:600;cursor:pointer;transition:var(--transition)}
+        .setting-btn:hover{border-color:var(--primary);background:var(--bg-card-hover)}
+        .setting-btn.danger{border-color:var(--danger);color:var(--danger)}.setting-btn.danger:hover{background:rgba(255,118,117,0.1)}
+        .settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
+
+        .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:5000;backdrop-filter:blur(4px)}
+        .modal-overlay.active{display:flex;animation:fadeIn 0.2s ease}
+        .modal{background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius-xl);padding:32px;max-width:480px;width:90%;animation:scaleIn 0.3s ease}
+        .modal-title{font-size:22px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+        .modal-text{color:var(--text-secondary);font-size:14px;line-height:1.6;margin-bottom:24px}
+        .modal-actions{display:flex;gap:10px;justify-content:flex-end}
+        .modal-btn{padding:10px 24px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-card);color:var(--text-primary);font-size:14px;font-weight:600;cursor:pointer;transition:var(--transition)}
+        .modal-btn:hover{border-color:var(--primary)}.modal-btn.primary{background:var(--primary);border-color:var(--primary)}.modal-btn.danger{background:var(--danger);border-color:var(--danger)}
+
+        /* TOAST */
+        #toast-container{position:fixed;top:76px;right:20px;z-index:8000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+        .toast{background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 20px;display:flex;align-items:center;gap:12px;animation:slideInRight 0.3s ease;min-width:280px;max-width:380px;box-shadow:0 8px 25px var(--shadow);pointer-events:auto}
+        .toast.removing{animation:slideInRight 0.3s ease reverse forwards}
+        .toast-icon{font-size:20px;flex-shrink:0}.toast-content{flex:1}.toast-title{font-size:13px;font-weight:700;margin-bottom:2px}.toast-message{font-size:12px;color:var(--text-muted)}
+        .toast.success{border-left:3px solid var(--success)}.toast.error{border-left:3px solid var(--danger)}.toast.info{border-left:3px solid var(--primary)}.toast.warning{border-left:3px solid var(--gold)}
+
+        /* ACHIEVEMENT BANNER - replaces toast spam */
+        #ach-banner-container{position:fixed;bottom:20px;right:20px;z-index:7000;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+        .ach-banner{background:linear-gradient(135deg,rgba(253,203,110,0.15),rgba(108,92,231,0.1));border:1px solid var(--gold-dark);border-radius:var(--radius-md);padding:14px 20px;display:flex;align-items:center;gap:14px;min-width:320px;max-width:400px;box-shadow:0 8px 30px var(--shadow);animation:achSlideIn 0.4s ease;pointer-events:auto}
+        .ach-banner.removing{animation:achSlideOut 0.4s ease forwards}
+        .ach-banner-icon{width:44px;height:44px;border-radius:var(--radius-sm);background:rgba(253,203,110,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+        .ach-banner-content{flex:1}
+        .ach-banner-label{font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-weight:700;margin-bottom:2px}
+        .ach-banner-name{font-size:15px;font-weight:700;margin-bottom:2px}
+        .ach-banner-reward{font-size:12px;color:var(--accent);font-weight:600}
+
+        .level-bar{display:flex;align-items:center;gap:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 14px}
+        .level-badge{background:var(--primary);color:white;font-size:11px;font-weight:800;padding:2px 8px;border-radius:4px;white-space:nowrap}
+        .level-progress{flex:1;height:6px;background:var(--bg-dark);border-radius:3px;overflow:hidden;min-width:80px}
+        .level-progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--secondary));border-radius:3px;transition:width 0.5s ease}
+        .level-text{font-size:11px;color:var(--text-muted);white-space:nowrap}
+
+        @media(max-width:900px){.home-layout{grid-template-columns:1fr}.side-panel{display:none}.sidebar{width:56px}.nav-btn span{display:none}.main-content{margin-left:56px;width:calc(100% - 56px)}.resource-display{gap:8px}.resource-item{padding:6px 10px}.resource-label{display:none}.settings-grid{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+
+<div id="particles-container"></div>
+<div id="loading-screen"><div class="loading-logo">🌌</div><div class="loading-title">Cosmic Clicker</div><div class="loading-bar-container"><div class="loading-bar" id="loading-bar"></div></div><div class="loading-text" id="loading-text">Initializing...</div></div>
+
+<div id="main-menu"><div class="menu-background"></div><div class="menu-content">
+    <div class="menu-logo">🌌</div><div class="menu-title">Cosmic Clicker</div><div class="menu-subtitle">Galactic Empire</div>
+    <button class="menu-btn primary" onclick="startGame()">🚀 Start Game</button>
+    <button class="menu-btn" onclick="startGame();switchPage('upgrades')">⚡ Upgrades</button>
+    <button class="menu-btn" onclick="startGame();switchPage('shop')">💎 Gem Shop</button>
+    <button class="menu-btn" onclick="startGame();switchPage('skins')">🎨 Skins</button>
+    <button class="menu-btn" onclick="startGame();switchPage('settings')">⚙️ Settings</button>
+</div><div class="menu-version">v2.1.0</div></div>
+
+<div id="game-container">
+    <div class="top-bar">
+        <div class="top-bar-left">
+            <div class="game-logo" onclick="showMainMenu()"><span class="game-logo-icon">🌌</span><span class="game-logo-text">COSMIC CLICKER</span></div>
+            <div class="resource-display">
+                <div class="resource-item"><span class="resource-icon">✨</span><div class="resource-info"><span class="resource-label">Stardust</span><span class="resource-value" id="display-stardust">0</span></div></div>
+                <div class="resource-item"><span class="resource-icon">💎</span><div class="resource-info"><span class="resource-label">Gems</span><span class="resource-value gems" id="display-gems">0</span></div></div>
+                <div class="resource-item"><span class="resource-icon">⚡</span><div class="resource-info"><span class="resource-label">Per Sec</span><span class="resource-per-sec" id="display-ps">0/s</span></div></div>
+            </div>
+        </div>
+        <div class="top-bar-right">
+            <div class="level-bar"><span class="level-badge" id="level-badge">LV 1</span><div class="level-progress"><div class="level-progress-fill" id="level-progress" style="width:0%"></div></div><span class="level-text" id="level-text">0/100</span></div>
+            <button class="top-btn" onclick="saveGame()" title="Save">💾</button>
+            <button class="top-btn" onclick="showMainMenu()" title="Menu">🏠</button>
+        </div>
+    </div>
+    <div class="sidebar">
+        <button class="nav-btn active" data-page="home" onclick="switchPage('home')">🏠<span>Home</span></button>
+        <button class="nav-btn" data-page="upgrades" onclick="switchPage('upgrades')">⚡<span>Upgrades</span></button>
+        <button class="nav-btn" data-page="shop" onclick="switchPage('shop')">💎<span>Shop</span></button>
+        <button class="nav-btn" data-page="skins" onclick="switchPage('skins')">🎨<span>Skins</span></button>
+        <div class="nav-divider"></div>
+        <button class="nav-btn" data-page="achievements" onclick="switchPage('achievements')">🏆<span>Awards</span></button>
+        <button class="nav-btn" data-page="stats" onclick="switchPage('stats')">📊<span>Stats</span></button>
+        <button class="nav-btn" data-page="settings" onclick="switchPage('settings')">⚙️<span>Settings</span></button>
+    </div>
+    <div class="main-content">
+        <div class="page active" id="page-home"><div class="home-layout">
+            <div class="click-area" id="click-area">
+                <div class="click-power-text">Click Power</div><div class="click-power-value" id="click-power-display">+1</div><div class="click-per-sec" id="click-ps-display">0/sec</div>
+                <div class="click-orb-container" style="margin-top:24px"><div class="click-orb-ring"></div><div class="click-orb-ring-2"></div><div class="click-orb" id="click-orb">🌟</div></div>
+                <div class="prestige-section" id="prestige-section"></div>
+            </div>
+            <div class="side-panel"><div class="side-panel-title">⚡ Quick Upgrades</div><div id="quick-upgrades-list"></div></div>
+        </div></div>
+        <div class="page" id="page-upgrades"><div class="page-header"><div class="page-title">⚡ Upgrades</div><div class="page-description">Enhance your cosmic powers</div></div>
+            <div class="filter-tabs"><button class="filter-tab active" data-filter="all" onclick="filterUpgrades('all')">All</button><button class="filter-tab" data-filter="click" onclick="filterUpgrades('click')">🖱️ Click</button><button class="filter-tab" data-filter="auto" onclick="filterUpgrades('auto')">🤖 Auto</button><button class="filter-tab" data-filter="mult" onclick="filterUpgrades('mult')">✖️ Mult</button><button class="filter-tab" data-filter="special" onclick="filterUpgrades('special')">⭐ Special</button></div>
+            <div class="upgrades-grid" id="upgrades-grid"></div></div>
+        <div class="page" id="page-shop"><div class="page-header"><div class="page-title">💎 Gem Shop</div><div class="page-description">Spend gems on powerful boosts</div></div>
+            <div class="gem-shop-header"><div class="gem-balance"><span class="gem-balance-icon">💎</span><div class="gem-balance-info"><span class="gem-balance-label">Your Gems</span><span class="gem-balance-value" id="shop-gem-display">0</span></div></div></div><div id="shop-content"></div></div>
+        <div class="page" id="page-skins"><div class="page-header"><div class="page-title">🎨 Skins</div><div class="page-description">Customize your orb</div></div><div class="skins-grid" id="skins-grid"></div></div>
+        <div class="page" id="page-achievements"><div class="page-header"><div class="page-title">🏆 Achievements</div><div class="page-description">Track milestones</div></div><div class="achievements-grid" id="achievements-grid"></div></div>
+        <div class="page" id="page-stats"><div class="page-header"><div class="page-title">📊 Statistics</div><div class="page-description">Your journey</div></div><div class="stats-layout" id="stats-layout"></div></div>
+        <div class="page" id="page-settings"><div class="page-header"><div class="page-title">⚙️ Settings</div><div class="page-description">Preferences</div></div>
+            <div class="settings-grid"><div>
+                <div class="settings-section"><div class="settings-section-title">🔊 Audio</div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Sound Effects</div></div><div class="toggle-switch active" id="toggle-sfx" onclick="toggleSetting('sfx')"></div></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Volume</div></div><input type="range" class="range-slider" min="0" max="100" value="75" id="volume-slider" oninput="game.settings.volume=+this.value"></div></div>
+                <div class="settings-section"><div class="settings-section-title">🎮 Gameplay</div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Click Particles</div></div><div class="toggle-switch active" id="toggle-particles" onclick="toggleSetting('particles')"></div></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Floating Numbers</div></div><div class="toggle-switch active" id="toggle-floatNums" onclick="toggleSetting('floatNums')"></div></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Background Stars</div></div><div class="toggle-switch active" id="toggle-bgAnim" onclick="toggleSetting('bgAnim')"></div></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Auto Save</div></div><div class="toggle-switch active" id="toggle-autoSave" onclick="toggleSetting('autoSave')"></div></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Number Format</div></div><button class="setting-btn" id="num-format-btn" onclick="cycleNumberFormat()">Standard</button></div></div>
+            </div><div>
+                <div class="settings-section"><div class="settings-section-title">💾 Save</div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Save</div></div><button class="setting-btn" onclick="saveGame()">💾 Save</button></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Export</div></div><button class="setting-btn" onclick="exportSave()">📋 Export</button></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Import</div></div><button class="setting-btn" onclick="importSave()">📥 Import</button></div>
+                    <div class="setting-row"><div class="setting-info"><div class="setting-label">Reset</div><div class="setting-desc">⚠️ Delete everything</div></div><button class="setting-btn danger" onclick="confirmReset()">🗑️ Reset</button></div></div>
+            </div></div></div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+<div id="ach-banner-container"></div>
+<div class="modal-overlay" id="modal-overlay"><div class="modal"><div class="modal-title" id="modal-title"></div><div class="modal-text" id="modal-text"></div><div class="modal-actions" id="modal-actions"></div></div></div>
+
+<script>
+// ===== STATE =====
+let game=null,clickFrenzy=0,currentFilter='all';
+let calcClick=1,calcAuto=0,calcMult=1,calcLuck=0,calcGem=0;
+let achQueue=[],achShowing=false;
+
+function freshState(){return{stardust:0,prestigeDust:0,lifetimeDust:0,gems:0,totalGems:0,level:1,xp:0,xpNext:100,upgrades:{},shop:{},ownedSkins:['default'],skin:'default',achs:{},settings:{sfx:true,volume:75,particles:true,floatNums:true,bgAnim:true,autoSave:true,numFormat:'standard'},stats:{clicks:0,lifetimeDust:0,totalGems:0,prestiges:0,upgsBought:0,shopBought:0,highCP:1,highPS:0,playTime:0,start:Date.now()}}}
+
+// ===== DATA =====
+const UPG=[
+    {id:'c1',n:'Starfinger',d:'Cosmic finger energy',t:'click',i:'👆',b:10,m:1.5,e:1,mx:100},
+    {id:'c2',n:'Nova Touch',d:'Triggers small novas',t:'click',i:'💫',b:100,m:1.6,e:5,mx:50},
+    {id:'c3',n:'Cosmic Punch',d:'Punch spacetime',t:'click',i:'👊',b:5e3,m:1.7,e:25,mx:30},
+    {id:'c4',n:'Galaxy Grip',d:'Grip galaxies',t:'click',i:'🌀',b:1e5,m:1.8,e:150,mx:20},
+    {id:'a1',n:'Star Drone',d:'Collects stardust',t:'auto',i:'🛸',b:50,m:1.4,e:1,mx:100},
+    {id:'a2',n:'Moon Miner',d:'Mines moons',t:'auto',i:'🌙',b:500,m:1.5,e:5,mx:75},
+    {id:'a3',n:'Solar Harvester',d:'Harvests suns',t:'auto',i:'☀️',b:5e3,m:1.55,e:25,mx:50},
+    {id:'a4',n:'Nebula Factory',d:'Industrial output',t:'auto',i:'🏭',b:5e4,m:1.6,e:100,mx:30},
+    {id:'a5',n:'Black Hole',d:'Singularity power',t:'auto',i:'🕳️',b:1e6,m:1.7,e:500,mx:20},
+    {id:'m1',n:'Cosmic Lens',d:'Magnify gains',t:'mult',i:'🔭',b:1e3,m:3,e:0.5,mx:10},
+    {id:'m2',n:'Gravity Well',d:'Attract dust',t:'mult',i:'🌊',b:2.5e4,m:3.5,e:1,mx:5},
+    {id:'m3',n:'Dimension Rift',d:'Parallel dust',t:'mult',i:'🌈',b:5e5,m:4,e:2,mx:3},
+    {id:'s1',n:'Lucky Star',d:'10x click chance',t:'special',i:'🍀',b:1e4,m:5,e:5,mx:5},
+    {id:'s2',n:'Time Warp',d:'Auto 50% faster',t:'special',i:'⏰',b:7.5e4,m:4,e:50,mx:3},
+    {id:'s3',n:'Gem Finder',d:'Find gems',t:'special',i:'💎',b:2e5,m:5,e:1,mx:5}
+];
+
+const SHOP=[
+    {id:'sh_c2x',n:'Double Click',d:'2x click power forever',i:'👆',cat:'perm',tag:'permanent',p:25,mx:1},
+    {id:'sh_a2x',n:'Double Auto',d:'2x auto output forever',i:'🤖',cat:'perm',tag:'permanent',p:50,mx:1},
+    {id:'sh_mm',n:'Mega Multiplier',d:'+3x global mult',i:'✖️',cat:'perm',tag:'permanent',p:100,mx:1},
+    {id:'sh_luck',n:'Fortune',d:'2x lucky chance',i:'🍀',cat:'perm',tag:'permanent',p:75,mx:1},
+    {id:'sh_gem',n:'Gem Magnet',d:'3x gem chance',i:'🧲',cat:'perm',tag:'permanent',p:60,mx:1},
+    {id:'sh_head',n:'Head Start',d:'Start with 10K dust',i:'🏁',cat:'perm',tag:'permanent',p:40,mx:1},
+    {id:'sh_xp',n:'XP Boost',d:'2x XP always',i:'📈',cat:'perm',tag:'permanent',p:30,mx:1},
+    {id:'sh_pamp',n:'Prestige Amp',d:'+50% prestige gems',i:'🌀',cat:'perm',tag:'permanent',p:80,mx:1},
+    {id:'sh_cache',n:'Dust Cache',d:'10min auto production',i:'📦',cat:'boost',tag:'consumable',p:10,mx:999},
+    {id:'sh_frenzy',n:'Click Frenzy',d:'10x for 50 clicks',i:'🔥',cat:'boost',tag:'consumable',p:15,mx:999},
+    {id:'sh_g5',n:'Gem Pack S',d:'+5 gems',i:'💎',cat:'boost',tag:'consumable',p:3,mx:999},
+    {id:'sh_g25',n:'Gem Pack L',d:'+25 gems',i:'💰',cat:'boost',tag:'consumable',p:12,mx:999},
+    {id:'sh_aura',n:'Golden Aura',d:'Orb golden glow',i:'👑',cat:'cosm',tag:'one-time',p:20,mx:1}
+];
+
+const SKINS=[
+    {id:'default',n:'Cosmic',r:'common',e:'🌟',p:0,c:''},
+    {id:'fire',n:'Solar Flare',r:'uncommon',e:'🔥',p:500,c:'skin-fire'},
+    {id:'ice',n:'Frozen Comet',r:'uncommon',e:'❄️',p:500,c:'skin-ice'},
+    {id:'nature',n:'Bio Planet',r:'rare',e:'🌿',p:1500,c:'skin-nature'},
+    {id:'dark',n:'Void Walker',r:'rare',e:'🖤',p:2000,c:'skin-dark'},
+    {id:'gold',n:'Golden Sun',r:'epic',e:'👑',p:5000,c:'skin-gold'},
+    {id:'rainbow',n:'Prismatic',r:'legendary',e:'🌈',p:15000,c:'skin-rainbow'}
+];
+
+const ACHS=[
+    {id:'a1',n:'First Steps',d:'Click 10 times',i:'👆',k:'clicks',t:10,r:10},
+    {id:'a2',n:'Click Novice',d:'Click 100 times',i:'✌️',k:'clicks',t:100,r:25},
+    {id:'a3',n:'Click Master',d:'Click 1K times',i:'🖐️',k:'clicks',t:1e3,r:100},
+    {id:'a4',n:'Click Legend',d:'Click 10K times',i:'💪',k:'clicks',t:1e4,r:500},
+    {id:'a5',n:'Dust Collector',d:'100 total dust',i:'✨',k:'lifetimeDust',t:100,r:5},
+    {id:'a6',n:'Star Miner',d:'10K total dust',i:'⛏️',k:'lifetimeDust',t:1e4,r:50},
+    {id:'a7',n:'Cosmic Mogul',d:'1M total dust',i:'💰',k:'lifetimeDust',t:1e6,r:500},
+    {id:'a8',n:'Tycoon',d:'1B total dust',i:'🏦',k:'lifetimeDust',t:1e9,r:5000},
+    {id:'a9',n:'Reborn',d:'Prestige once',i:'🌀',k:'prestiges',t:1,r:50},
+    {id:'a10',n:'Eternal',d:'Prestige 5x',i:'♻️',k:'prestiges',t:5,r:200},
+    {id:'a11',n:'Tinkerer',d:'10 upgrades',i:'🔧',k:'upgsBought',t:10,r:25},
+    {id:'a12',n:'Engineer',d:'50 upgrades',i:'⚙️',k:'upgsBought',t:50,r:200},
+    {id:'a13',n:'Rising Star',d:'Level 10',i:'⬆️',k:'level',t:10,r:50},
+    {id:'a14',n:'Supernova',d:'Level 25',i:'💥',k:'level',t:25,r:250},
+    {id:'a15',n:'Gem Hoarder',d:'100 gems',i:'💎',k:'totalGems',t:100,r:20},
+    {id:'a16',n:'Big Spender',d:'5 shop buys',i:'🛒',k:'shopBought',t:5,r:50}
+];
+
+// ===== CALC =====
+function recalc(){
+    let cp=1,ap=0,m=1,lc=0,as=1,gc=0;
+    UPG.forEach(u=>{const l=game.upgrades[u.id]||0;if(!l)return;if(u.t==='click')cp+=u.e*l;else if(u.t==='auto')ap+=u.e*l;else if(u.t==='mult')m+=u.e*l;else if(u.id==='s1')lc=u.e*l;else if(u.id==='s2')as+=(u.e/100)*l;else if(u.id==='s3')gc=l;});
+    m+=game.totalGems*0.01;
+    if(game.shop['sh_c2x'])cp*=2;if(game.shop['sh_a2x'])ap*=2;if(game.shop['sh_mm'])m+=3;
+    if(game.shop['sh_luck'])lc*=2;if(game.shop['sh_gem'])gc*=3;
+    calcClick=cp*m;calcAuto=ap*m*as;calcMult=m;calcLuck=lc;calcGem=gc;
+    if(calcClick>game.stats.highCP)game.stats.highCP=calcClick;
+    if(calcAuto>game.stats.highPS)game.stats.highPS=calcAuto;
+}
+function upgCost(u){return Math.floor(u.b*Math.pow(u.m,game.upgrades[u.id]||0))}
+
+// ===== FORMAT =====
+function fmt(n){if(n==null||isNaN(n))return'0';if(game&&game.settings.numFormat==='scientific'&&n>=1e6)return n.toExponential(2);const s=['','K','M','B','T','Qa','Qi'];if(n<1000)return Math.floor(n).toString();const t=Math.floor(Math.log10(Math.abs(n))/3);if(t>=s.length)return n.toExponential(2);const v=n/Math.pow(10,t*3);return v.toFixed(v<10?2:v<100?1:0)+s[t]}
+
+// ===== AUDIO =====
+let actx;
+function snd(f,d){if(!game||!game.settings.sfx)return;try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.type='sine';o.frequency.value=f;g.gain.setValueAtTime((game.settings.volume/100)*0.12,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+d);o.start();o.stop(actx.currentTime+d);}catch(e){}}
+
+// ===== PRESTIGE =====
+const P_REQ=5000;
+function prestigeGems(){const p=game.prestigeDust;if(p<P_REQ)return 0;let g=Math.max(1,Math.floor(Math.sqrt(p/5000)));if(game.shop['sh_pamp'])g=Math.floor(g*1.5);return g}
+
+function renderPrestige(){
+    const el=document.getElementById('prestige-section');if(!el)return;
+    const g=prestigeGems(),ok=g>0,pct=Math.min(game.prestigeDust/P_REQ*100,100);
+    el.innerHTML=`<div class="prestige-card ${ok?'ready':''}">
+        <div class="prestige-card-top"><div class="prestige-card-title">🌀 Cosmic Rebirth</div>
+        <div class="prestige-card-gems ${ok?'':'zero'}">${ok?'💎 +'+fmt(g)+' gems':'🔒 Locked'}</div></div>
+        <div class="prestige-progress-section"><div class="prestige-progress-label"><span>${fmt(game.prestigeDust)} / ${fmt(P_REQ)}</span><span>${pct>=100?'✅ READY':Math.floor(pct)+'%'}</span></div>
+        <div class="prestige-progress-bar"><div class="prestige-progress-fill" style="width:${pct}%"></div></div></div>
+        <div class="prestige-details">${ok?'<strong style="color:var(--success)">✅ Keep:</strong> Gems, Shop, Skins, Level<br><strong style="color:var(--danger)">❌ Reset:</strong> Stardust, Upgrades':'Earn <strong style="color:var(--gold)">'+fmt(P_REQ-game.prestigeDust)+'</strong> more stardust'}</div>
+        <button class="prestige-action-btn ${ok?'ready':'locked'}" id="prestige-btn" ${ok?'':'disabled'}>${ok?'🌀 PRESTIGE FOR '+fmt(g)+' GEMS':'🔒 EARN MORE STARDUST'}</button></div>`;
+    // Attach click handler directly to avoid innerHTML onclick issues
+    const btn=document.getElementById('prestige-btn');
+    if(btn&&ok){btn.addEventListener('click',function(e){e.stopPropagation();doPrestige();},{once:true});}
+}
+
+function doPrestige(){
+    const g=prestigeGems();if(g<=0)return;
+    showModal('🌀 Cosmic Rebirth',
+        `<div style="text-align:center;margin-bottom:20px"><div style="font-size:56px">🌀</div><div style="font-size:28px;font-weight:800;color:var(--accent)">+${fmt(g)} Gems</div></div>
+        <div style="background:var(--bg-dark);border-radius:10px;padding:16px;margin-bottom:10px"><div style="color:var(--danger);font-weight:700;margin-bottom:6px">❌ RESET:</div><div style="color:var(--text-muted);font-size:13px">• Stardust (${fmt(game.stardust)})<br>• All upgrades</div></div>
+        <div style="background:var(--bg-dark);border-radius:10px;padding:16px"><div style="color:var(--success);font-weight:700;margin-bottom:6px">✅ KEEP:</div><div style="color:var(--text-muted);font-size:13px">• Gems (${fmt(game.gems)} → ${fmt(game.gems+g)})<br>• Shop, Skins, Level</div></div>`,
+        [{text:'Cancel',class:'',action:closeModal},{text:'✨ Prestige Now',class:'primary',action:function(){execPrestige(g);}}]);
+}
+
+function execPrestige(g){
+    game.gems+=g;game.totalGems+=g;game.stats.totalGems+=g;game.stats.prestiges++;
+    game.stardust=game.shop['sh_head']?10000:0;game.prestigeDust=game.stardust;game.upgrades={};
+    recalc();closeModal();renderQuick();renderPrestige();updateUI();
+    toast('🌀','Prestige!','+'+fmt(g)+' gems','success');snd(523,0.4);checkAchs();saveSilent();
+}
+
+// ===== CLICK =====
+document.addEventListener('DOMContentLoaded',function(){
+    document.getElementById('click-orb').addEventListener('click',function(e){handleClick(e);});
+});
+
+function handleClick(e){
+    snd(900,0.1);
+    let amt=calcClick;
+    if(clickFrenzy>0){amt*=10;clickFrenzy--;if(clickFrenzy===0)toast('🔥','Frenzy Over','','info');}
+    if(calcLuck&&Math.random()*100<calcLuck){amt*=10;toast('🍀','Lucky!','10x!','warning');}
+    game.stardust+=amt;game.prestigeDust+=amt;game.lifetimeDust+=amt;game.stats.lifetimeDust+=amt;game.stats.clicks++;
+    if(calcGem&&Math.random()*100<calcGem){const gm=Math.floor(Math.random()*3)+1;game.gems+=gm;game.totalGems+=gm;game.stats.totalGems+=gm;toast('💎','Gem!','+'+gm,'info');}
+    addXP(game.shop['sh_xp']?2:1);
+    if(game.settings.floatNums)fltNum(e,amt);
+    if(game.settings.particles)burst(e);
+    updateUI();checkAchs();
+}
+
+function fltNum(e,a){const ca=document.getElementById('click-area'),r=ca.getBoundingClientRect(),el=document.createElement('div');el.className='click-number';el.textContent='+'+fmt(a);el.style.left=(e.clientX-r.left+(Math.random()-0.5)*40)+'px';el.style.top=(e.clientY-r.top-20)+'px';ca.appendChild(el);setTimeout(()=>el.remove(),1000)}
+function burst(e){const ca=document.getElementById('click-area'),r=ca.getBoundingClientRect(),o=document.getElementById('click-orb'),or=o.getBoundingClientRect(),el=document.createElement('div');el.className='click-burst';el.style.left=(or.left-r.left+or.width/2-90)+'px';el.style.top=(or.top-r.top+or.height/2-90)+'px';ca.appendChild(el);setTimeout(()=>el.remove(),500)}
+function addXP(n){game.xp+=n;while(game.xp>=game.xpNext){game.xp-=game.xpNext;game.level++;game.xpNext=Math.floor(100*Math.pow(1.15,game.level-1));toast('⬆️','Level '+game.level+'!','','success');snd(1047,0.2);}}
+
+// ===== UPGRADES =====
+function buyUpg(id){const u=UPG.find(x=>x.id===id);if(!u)return;const l=game.upgrades[u.id]||0;if(l>=u.mx)return;const c=upgCost(u);if(game.stardust<c){toast('❌','Need '+fmt(c),'','error');return;}game.stardust-=c;game.upgrades[u.id]=l+1;game.stats.upgsBought++;snd(659,0.15);recalc();updateUI();renderQuick();if(document.getElementById('page-upgrades').classList.contains('active'))renderUpgPage();checkAchs();toast('⚡',u.n,'Lv '+(l+1),'success');}
+
+// ===== SHOP =====
+function buyShop(id){const it=SHOP.find(x=>x.id===id);if(!it)return;if(it.mx===1&&game.shop[id]){toast('❌','Already owned','','error');return;}if(game.gems<it.p){toast('❌','Need '+it.p+' gems','','error');return;}
+    game.gems-=it.p;game.stats.shopBought=(game.stats.shopBought||0)+1;
+    if(it.mx===1)game.shop[id]=1;
+    if(id==='sh_cache'){const g=calcAuto*600;game.stardust+=g;game.prestigeDust+=g;game.lifetimeDust+=g;game.stats.lifetimeDust+=g;toast('📦','Cache','+'+fmt(g),'success');}
+    else if(id==='sh_frenzy'){clickFrenzy+=50;toast('🔥','Frenzy!','50 clicks','warning');}
+    else if(id==='sh_g5'){game.gems+=5;game.totalGems+=5;game.stats.totalGems+=5;toast('💎','+5 gems','','success');}
+    else if(id==='sh_g25'){game.gems+=25;game.totalGems+=25;game.stats.totalGems+=25;toast('💎','+25 gems','','success');}
+    else{toast('⚡',it.n,'Activated!','success');}
+    snd(784,0.2);recalc();updateUI();renderShop();checkAchs();
+}
+
+// ===== SKINS =====
+function buySkin(id){const s=SKINS.find(x=>x.id===id);if(!s)return;if(game.ownedSkins.includes(id)){equipSkin(id);return;}if(game.stardust<s.p){toast('❌','Need '+fmt(s.p),'','error');return;}game.stardust-=s.p;game.ownedSkins.push(id);equipSkin(id);renderSkins();updateUI();snd(1047,0.2);toast('🎨',s.n,'Unlocked!','success');checkAchs();}
+function equipSkin(id){game.skin=id;const s=SKINS.find(x=>x.id===id),o=document.getElementById('click-orb');SKINS.forEach(x=>{if(x.c)o.classList.remove(x.c)});if(s&&s.c)o.classList.add(s.c);o.textContent=s?s.e:'🌟';if(game.shop['sh_aura'])o.style.boxShadow='0 0 40px var(--glow-gold),0 0 80px var(--glow-gold),inset 0 0 40px rgba(0,0,0,0.3)';renderSkins();}
+
+// ===== ACHIEVEMENTS - QUEUED BANNER SYSTEM =====
+function getAV(k){switch(k){case'clicks':return game.stats.clicks;case'lifetimeDust':return game.stats.lifetimeDust;case'prestiges':return game.stats.prestiges;case'upgsBought':return game.stats.upgsBought;case'level':return game.level;case'totalGems':return game.stats.totalGems;case'shopBought':return game.stats.shopBought||0;default:return 0;}}
+
+function checkAchs(){
+    ACHS.forEach(a=>{
+        if(game.achs[a.id])return;
+        if(getAV(a.k)>=a.t){
+            game.achs[a.id]=true;game.gems+=a.r;game.totalGems+=a.r;game.stats.totalGems+=a.r;
+            achQueue.push(a); // Queue it instead of toast
+            processAchQueue();
+        }
+    });
+}
+
+function processAchQueue(){
+    if(achShowing||achQueue.length===0)return;
+    achShowing=true;
+    const a=achQueue.shift();
+    const c=document.getElementById('ach-banner-container');
+    const el=document.createElement('div');
+    el.className='ach-banner';
+    el.innerHTML=`<div class="ach-banner-icon">${a.i}</div><div class="ach-banner-content"><div class="ach-banner-label">Achievement Unlocked</div><div class="ach-banner-name">${a.n}</div><div class="ach-banner-reward">+${a.r} 💎 gems</div></div>`;
+    c.appendChild(el);
+    snd(1047,0.15);
+    setTimeout(()=>{
+        el.classList.add('removing');
+        setTimeout(()=>{el.remove();achShowing=false;processAchQueue();},400);
+    },2500);
+}
+
+// ===== UI =====
+function updateUI(){
+    document.getElementById('display-stardust').textContent=fmt(game.stardust);
+    document.getElementById('display-gems').textContent=fmt(game.gems);
+    document.getElementById('display-ps').textContent=fmt(calcAuto)+'/s';
+    let cpd=calcClick;if(clickFrenzy>0)cpd*=10;
+    document.getElementById('click-power-display').textContent='+'+fmt(cpd)+(clickFrenzy>0?' 🔥'+clickFrenzy:'');
+    document.getElementById('click-ps-display').textContent=fmt(calcAuto)+'/sec';
+    document.getElementById('level-badge').textContent='LV '+game.level;
+    document.getElementById('level-progress').style.width=((game.xp/game.xpNext)*100)+'%';
+    document.getElementById('level-text').textContent=fmt(game.xp)+'/'+fmt(game.xpNext);
+    renderPrestige();
+}
+
+function renderQuick(){
+    const c=document.getElementById('quick-upgrades-list');c.innerHTML='';
+    UPG.forEach(u=>{const l=game.upgrades[u.id]||0,co=upgCost(u),ca=game.stardust>=co,mx=l>=u.mx;
+        const d=document.createElement('div');d.className='quick-upgrade-card'+(mx?' maxed':(!ca?' locked':''));
+        d.onclick=()=>{if(!mx)buyUpg(u.id)};
+        d.innerHTML=`<div class="upgrade-icon-box type-${u.t}">${u.i}</div><div class="upgrade-info"><div class="upgrade-name">${u.n}</div><div class="upgrade-desc">${u.d}</div><div class="upgrade-level">Lv ${l}/${u.mx}</div></div><div class="upgrade-cost${!ca&&!mx?' cant-afford':''}">${mx?'MAX':'✨'+fmt(co)}</div>`;
+        c.appendChild(d);});
+}
+
+function renderUpgPage(){
+    const g=document.getElementById('upgrades-grid');g.innerHTML='';
+    (currentFilter==='all'?UPG:UPG.filter(u=>u.t===currentFilter)).forEach(u=>{
+        const l=game.upgrades[u.id]||0,co=upgCost(u),ca=game.stardust>=co,mx=l>=u.mx,pr=(l/u.mx)*100;
+        const et=u.t==='click'?'+'+u.e+'/lv':u.t==='auto'?'+'+u.e+'/s/lv':u.t==='mult'?'+'+u.e+'x/lv':'Special';
+        const d=document.createElement('div');d.className='upgrade-card-full'+(mx?'':(!ca?' locked':''));
+        d.onclick=()=>{if(!mx)buyUpg(u.id)};
+        d.innerHTML=`<div class="upgrade-card-header"><div class="upgrade-card-icon upgrade-icon-box type-${u.t}">${u.i}</div><div class="upgrade-card-title-area"><div class="upgrade-card-title">${u.n}</div><div class="upgrade-card-subtitle">${u.t}</div></div></div><div class="upgrade-card-body"><div class="upgrade-card-desc">${u.d}<br><small style="color:var(--success)">${et}</small></div></div><div class="upgrade-card-stats"><div class="upgrade-card-level">Lv ${l}/${u.mx}</div><div class="upgrade-progress-bar"><div class="upgrade-progress-fill" style="width:${pr}%"></div></div>${mx?'<div class="upgrade-card-maxed">✨ MAX</div>':`<div class="upgrade-card-cost${!ca?' cant-afford':''}">✨${fmt(co)}</div>`}</div>`;
+        g.appendChild(d);});
+}
+function filterUpgrades(f){currentFilter=f;document.querySelectorAll('.filter-tab').forEach(t=>t.classList.toggle('active',t.dataset.filter===f));renderUpgPage();}
+
+function renderShop(){
+    const c=document.getElementById('shop-content');document.getElementById('shop-gem-display').textContent=fmt(game.gems);
+    const cats=[{id:'perm',t:'⭐ Permanent'},{id:'boost',t:'🚀 Boosts'},{id:'cosm',t:'🎨 Cosmetic'}];
+    let h='';cats.forEach(cat=>{const items=SHOP.filter(i=>i.cat===cat.id);if(!items.length)return;
+        h+=`<div class="shop-category"><div class="shop-category-title">${cat.t}</div><div class="shop-grid">`;
+        items.forEach(it=>{const bought=game.shop[it.id]||0,isPerm=it.mx===1&&bought>=1,canA=game.gems>=it.p;
+            h+=`<div class="shop-item${isPerm?' purchased':''}${!canA&&!isPerm?' cant-afford':''}" onclick="${isPerm?'':`buyShop('${it.id}')`}">${isPerm?'<div class="shop-item-purchased-badge">OWNED</div>':''}<div class="shop-item-header"><div class="shop-item-icon ${cat.id==='boost'?'boost':cat.id==='perm'?'perm':'cosm'}">${it.i}</div><div><div class="shop-item-title">${it.n}</div><span class="shop-item-tag ${it.tag}">${it.tag}</span></div></div><div class="shop-item-desc">${it.d}</div><div class="shop-item-footer"><div class="shop-item-price">${isPerm?'':'💎 '+it.p}</div><div class="shop-item-status" style="color:${isPerm?'var(--success)':canA?'var(--text-muted)':'var(--danger)'}">${isPerm?'✅ Owned':canA?'Buy':'Need gems'}</div></div></div>`;});
+        h+='</div></div>';});c.innerHTML=h;
+}
+
+function renderSkins(){
+    const g=document.getElementById('skins-grid');g.innerHTML='';
+    SKINS.forEach(s=>{const own=game.ownedSkins.includes(s.id),eq=game.skin===s.id;
+        let ps='';switch(s.id){case'default':ps='background:radial-gradient(circle,var(--primary-light),var(--primary-dark))';break;case'fire':ps='background:radial-gradient(circle,#ff9a76,#c0392b)';break;case'ice':ps='background:radial-gradient(circle,#74b9ff,#0652DD)';break;case'nature':ps='background:radial-gradient(circle,#55efc4,#00695c)';break;case'dark':ps='background:radial-gradient(circle,#636e72,#000)';break;case'gold':ps='background:radial-gradient(circle,#ffeaa7,#f39c12)';break;case'rainbow':ps='background:conic-gradient(#ff6b6b,#feca57,#48dbfb,#ff9ff3,#54a0ff,#ff6b6b)';break;}
+        const d=document.createElement('div');d.className='skin-card'+(eq?' active':'')+(!own?' locked':'');d.onclick=()=>buySkin(s.id);
+        d.innerHTML=`<div class="skin-preview" style="${ps}">${s.e}</div><div class="skin-name">${s.n}</div><div class="skin-rarity ${s.r}">${s.r}</div><div class="skin-price${own?' owned':''}">${own?(eq?'✅ Equipped':'👆 Equip'):'✨ '+fmt(s.p)}</div>`;
+        g.appendChild(d);});
+}
+
+function renderAchs(){
+    const g=document.getElementById('achievements-grid');g.innerHTML='';
+    ACHS.forEach(a=>{const u=game.achs[a.id],v=getAV(a.k),p=Math.min(v/a.t,1);
+        const d=document.createElement('div');d.className='achievement-card'+(u?' unlocked':' locked');
+        d.innerHTML=`<div class="achievement-icon">${u?a.i:'🔒'}</div><div class="achievement-info"><div class="achievement-name">${a.n}</div><div class="achievement-desc">${a.d} (${fmt(v)}/${fmt(a.t)})</div><div class="achievement-progress"><div class="achievement-progress-fill" style="width:${p*100}%"></div></div></div><div class="achievement-reward">${u?'✅':'💎 '+a.r}</div>`;
+        g.appendChild(d);});
+}
+
+function renderStats(){
+    const c=document.getElementById('stats-layout'),m=Math.floor(game.stats.playTime/60),h=Math.floor(m/60),mr=m%60;
+    c.innerHTML=`<div class="stat-card"><div class="stat-card-header"><div class="stat-card-icon">✨</div><div class="stat-card-title">Stardust</div></div><div class="stat-value" style="color:var(--gold)">${fmt(game.stardust)}</div><div class="stat-detail">+${fmt(calcAuto)}/sec</div></div>
+    <div class="stat-card"><div class="stat-card-header"><div class="stat-card-icon">💎</div><div class="stat-card-title">Gems</div></div><div class="stat-value" style="color:var(--accent)">${fmt(game.gems)}</div><div class="stat-detail">${fmt(game.stats.totalGems)} total</div></div>
+    <div class="stat-card"><div class="stat-card-header"><div class="stat-card-icon">⬆️</div><div class="stat-card-title">Level</div></div><div class="stat-value" style="color:var(--primary-light)">${game.level}</div><div class="stat-detail">${fmt(game.xp)}/${fmt(game.xpNext)} XP</div></div>
+    <div class="stat-card"><div class="stat-card-header"><div class="stat-card-icon">⏱️</div><div class="stat-card-title">Time</div></div><div class="stat-value">${h}h ${mr}m</div></div>
+    <div class="stat-card" style="grid-column:span 2"><div class="stat-card-header"><div class="stat-card-icon">📈</div><div class="stat-card-title">Details</div></div><ul class="stat-list">
+        <li><span class="stat-list-label">Total Clicks</span><span class="stat-list-value">${fmt(game.stats.clicks)}</span></li>
+        <li><span class="stat-list-label">Lifetime Dust</span><span class="stat-list-value">${fmt(game.stats.lifetimeDust)}</span></li>
+        <li><span class="stat-list-label">This Prestige</span><span class="stat-list-value">${fmt(game.prestigeDust)}</span></li>
+        <li><span class="stat-list-label">Prestige Gems</span><span class="stat-list-value">💎 ${prestigeGems()}</span></li>
+        <li><span class="stat-list-label">Multiplier</span><span class="stat-list-value">${calcMult.toFixed(2)}x</span></li>
+        <li><span class="stat-list-label">Prestiges</span><span class="stat-list-value">${game.stats.prestiges}</span></li>
+        <li><span class="stat-list-label">Upgrades</span><span class="stat-list-value">${game.stats.upgsBought}</span></li>
+        <li><span class="stat-list-label">Achievements</span><span class="stat-list-value">${Object.keys(game.achs).length}/${ACHS.length}</span></li>
+    </ul></div>`;
+}
+
+// ===== NAV =====
+function switchPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));const p=document.getElementById('page-'+id);if(p)p.classList.add('active');const n=document.querySelector(`.nav-btn[data-page="${id}"]`);if(n)n.classList.add('active');if(id==='upgrades')renderUpgPage();if(id==='shop')renderShop();if(id==='skins')renderSkins();if(id==='achievements')renderAchs();if(id==='stats')renderStats();}
+
+// ===== SETTINGS =====
+function toggleSetting(k){game.settings[k]=!game.settings[k];const e=document.getElementById('toggle-'+k);if(e)e.classList.toggle('active',game.settings[k]);if(k==='bgAnim')document.getElementById('particles-container').style.display=game.settings.bgAnim?'block':'none';}
+function cycleNumberFormat(){game.settings.numFormat=game.settings.numFormat==='standard'?'scientific':'standard';document.getElementById('num-format-btn').textContent=game.settings.numFormat==='standard'?'Standard':'Scientific';updateUI();}
+function applySettings(){['sfx','particles','floatNums','bgAnim','autoSave'].forEach(k=>{const e=document.getElementById('toggle-'+k);if(e)e.classList.toggle('active',!!game.settings[k])});document.getElementById('volume-slider').value=game.settings.volume||75;document.getElementById('num-format-btn').textContent=(game.settings.numFormat||'standard')==='standard'?'Standard':'Scientific';document.getElementById('particles-container').style.display=game.settings.bgAnim!==false?'block':'none';}
+
+// ===== SAVE =====
+function saveGame(){try{localStorage.setItem('cc4',JSON.stringify(game));toast('💾','Saved','','success');}catch(e){toast('❌','Error','','error');}}
+function saveSilent(){try{localStorage.setItem('cc4',JSON.stringify(game));}catch(e){}}
+function loadGame(){try{const d=localStorage.getItem('cc4');if(d){const p=JSON.parse(d);game=freshState();Object.keys(p).forEach(k=>{if(p[k]&&typeof p[k]==='object'&&!Array.isArray(p[k])){if(!game[k])game[k]={};Object.assign(game[k],p[k]);}else game[k]=p[k];});if(typeof game.prestigeDust!=='number')game.prestigeDust=0;if(!game.shop)game.shop={};return true;}}catch(e){console.error(e);}return false;}
+function exportSave(){const d=btoa(JSON.stringify(game));navigator.clipboard.writeText(d).then(()=>toast('📋','Exported','','success')).catch(()=>prompt('Copy:',d));}
+function importSave(){const d=prompt('Paste save:');if(!d)return;try{const p=JSON.parse(atob(d));game=freshState();Object.keys(p).forEach(k=>{if(p[k]&&typeof p[k]==='object'&&!Array.isArray(p[k])){if(!game[k])game[k]={};Object.assign(game[k],p[k]);}else game[k]=p[k];});if(typeof game.prestigeDust!=='number')game.prestigeDust=0;recalc();applySettings();equipSkin(game.skin);updateUI();renderQuick();toast('📥','Imported','','success');}catch(e){toast('❌','Failed','','error');}}
+function confirmReset(){showModal('⚠️ Reset','<strong style="color:var(--danger)">Delete ALL progress?</strong> Cannot undo.',[{text:'Cancel',class:'',action:closeModal},{text:'Reset',class:'danger',action:()=>{localStorage.removeItem('cc4');game=freshState();clickFrenzy=0;recalc();applySettings();equipSkin('default');updateUI();renderQuick();closeModal();toast('🗑️','Reset','','warning');}}]);}
+
+// ===== MODAL =====
+function showModal(t,txt,acts){document.getElementById('modal-title').innerHTML=t;document.getElementById('modal-text').innerHTML=txt;const a=document.getElementById('modal-actions');a.innerHTML='';acts.forEach(x=>{const b=document.createElement('button');b.className='modal-btn '+(x.class||'');b.textContent=x.text;b.addEventListener('click',x.action);a.appendChild(b);});document.getElementById('modal-overlay').classList.add('active');}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('active');}
+
+// ===== TOAST =====
+function toast(icon,title,msg,type){const c=document.getElementById('toast-container'),t=document.createElement('div');t.className='toast '+(type||'info');t.innerHTML=`<div class="toast-icon">${icon}</div><div class="toast-content"><div class="toast-title">${title}</div>${msg?'<div class="toast-message">'+msg+'</div>':''}</div>`;c.appendChild(t);setTimeout(()=>{t.classList.add('removing');setTimeout(()=>t.remove(),300);},2500);}
+
+// ===== PARTICLES =====
+function mkParticles(){const c=document.getElementById('particles-container'),cl=['var(--primary-light)','var(--secondary)','var(--accent)','var(--gold)','#fff'];for(let i=0;i<50;i++){const p=document.createElement('div');p.className='particle';p.style.left=Math.random()*100+'%';p.style.animationDuration=(8+Math.random()*12)+'s';p.style.animationDelay=Math.random()*10+'s';const s=(1+Math.random()*3)+'px';p.style.width=s;p.style.height=s;p.style.background=cl[Math.floor(Math.random()*cl.length)];c.appendChild(p);}}
+
+// ===== MENU =====
+function showMainMenu(){document.getElementById('game-container').classList.remove('active');document.getElementById('main-menu').classList.add('active');}
+function startGame(){document.getElementById('main-menu').classList.remove('active');document.getElementById('game-container').classList.add('active');switchPage('home');}
+
+// ===== LOOP =====
+function gameLoop(){
+    if(calcAuto>0){const g=calcAuto/10;game.stardust+=g;game.prestigeDust+=g;game.lifetimeDust+=g;game.stats.lifetimeDust+=g;}
+    game.stats.playTime+=0.1;updateUI();
+}
+
+// ===== LOADING =====
+function runLoad(){const bar=document.getElementById('loading-bar'),txt=document.getElementById('loading-text');const st=[{p:20,t:'Loading...'},{p:50,t:'Initializing...'},{p:80,t:'Loading save...'},{p:100,t:'Ready!'}];let i=0;function nx(){if(i>=st.length){setTimeout(()=>{document.getElementById('loading-screen').classList.add('hidden');setTimeout(()=>{document.getElementById('loading-screen').style.display='none';document.getElementById('main-menu').classList.add('active');},500);},400);return;}bar.style.width=st[i].p+'%';txt.textContent=st[i].t;i++;setTimeout(nx,350);}setTimeout(nx,400);}
+
+// ===== INIT =====
+function init(){
+    game=freshState();loadGame();recalc();mkParticles();applySettings();equipSkin(game.skin);renderQuick();renderPrestige();updateUI();
+    // Check achievements once on load without notifications
+    ACHS.forEach(a=>{if(!game.achs[a.id]&&getAV(a.k)>=a.t){game.achs[a.id]=true;game.gems+=a.r;game.totalGems+=a.r;game.stats.totalGems+=a.r;}});
+
+    setInterval(gameLoop,100);
+    setInterval(()=>{if(game.settings.autoSave)saveSilent();},30000);
+    document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal-overlay').classList.contains('active'))closeModal();else if(document.getElementById('game-container').classList.contains('active'))showMainMenu();}if(e.key==='s'&&e.ctrlKey){e.preventDefault();saveGame();}});
+    runLoad();
+}
+window.addEventListener('load',init);
+</script>
+</body>
+</html>
