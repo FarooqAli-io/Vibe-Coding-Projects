@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ten vibes</title>
-<meta name="claude:search" content="A collection of ten interactive Three.js scenes, each with its own mood: neon tunnel, galaxy, synthwave grid, crystals, code rain, DNA helix, wave grid, liquid blob, warp speed and hologram knot. Switch with the buttons or number keys; the mouse steers the camera. Looks like a creative-coding shader playground.">
+<meta name="claude:search" content="Now with drag-to-orbit, scroll zoom, click pulses, speed and colour sliders and an auto tour. A collection of ten interactive Three.js scenes, each with its own mood: neon tunnel, galaxy, synthwave grid, crystals, code rain, DNA helix, wave grid, liquid blob, warp speed and hologram knot. Switch with the buttons or number keys; the mouse steers the camera. Looks like a creative-coding shader playground.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#07060d;--fg:#f2efff;--mute:#9a94b8;--pill:rgba(20,16,40,.62);--line:rgba(255,255,255,.14);--hot:#ff4fd8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -111,9 +111,36 @@ addEventListener('keydown',e=>{if(/^[0-9]$/.test(e.key))go((+e.key+9)%10)});
 const clk=new T.Clock(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 fit();
 const m=/^#v(\d+)$/.exec(location.hash);go(m?Math.min(9,Math.max(0,+m[1]-1)):0);
-(function loop(){requestAnimationFrame(loop);const t=clk.getElapsedTime()*(calm?.3:1);tick(t);
- C.position.x+=(cam[0]+mx*cam[2]*.18-C.position.x)*.05;C.position.y+=(cam[1]-my*cam[2]*.12-C.position.y)*.05;C.position.z=cam[2];
- C.lookAt(0,cam[1]*.2,cam[2]<1?-10:0);R.render(S,C)})();
+const ui=document.createElement('style');ui.textContent=`#pnl{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 16px);background:var(--pill);border:1px solid var(--line);border-radius:14px;padding:9px 13px;backdrop-filter:blur(10px);font:500 13px system-ui,sans-serif;width:210px}
+#pnl summary{cursor:pointer}#pnl label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;color:var(--mute)}
+#pnl input{width:105px;accent-color:var(--hot)}#pnl .r{display:flex;gap:6px;margin-top:10px}
+#pnl button{flex:1;font:500 12px system-ui,sans-serif;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 8px;cursor:pointer}
+#pnl small{display:block;margin-top:10px;color:var(--mute);font-size:12px;line-height:1.4}`;document.head.append(ui);
+const pnl=document.createElement('details');pnl.id='pnl';
+pnl.innerHTML='<summary>Controls</summary><label>Speed<input id="sp" type="range" min="0" max="3" step=".05" value="1"></label><label>Colour<input id="hu" type="range" min="0" max="360" value="0"></label><label>Zoom<input id="zm" type="range" min=".35" max="2.5" step=".01" value="1"></label><div class="r"><button id="ps">Pause</button><button id="au">Auto tour</button></div><small>Drag to orbit. Scroll to zoom. Click anywhere for a pulse. Left and right arrow keys switch scenes.</small>';
+document.body.append(pnl);
+const $=id=>document.getElementById(id),cv=R.domElement,cur=()=>[...nav.children].findIndex(b=>b.getAttribute('aria-pressed')==='true');
+let yaw=0,pit=0,zoom=1,spd=1,boost=0,paused=false,drag=null,hue=0,tm=0,acc=0,lastS=null,tour=null;
+cv.style.touchAction='none';cv.style.cursor='grab';
+function ripple(x,y){const r=document.createElement('div');r.style.cssText='position:fixed;pointer-events:none;width:10px;height:10px;border-radius:50%;border:2px solid #fff;left:'+(x-5)+'px;top:'+(y-5)+'px';
+ document.body.append(r);r.animate([{transform:'scale(1)',opacity:.9},{transform:'scale(16)',opacity:0}],{duration:750,easing:'ease-out'}).onfinish=()=>r.remove()}
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pit,m:0};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.abs(dx)+Math.abs(dy));yaw=drag.yaw-dx*.006;pit=Math.max(-1.2,Math.min(1.2,drag.pit-dy*.006))});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.m<6){boost=1;ripple(e.clientX,e.clientY)}drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.35,Math.min(2.5,zoom*(1+e.deltaY*.001)));$('zm').value=zoom},{passive:false});
+$('sp').oninput=e=>spd=+e.target.value;$('hu').oninput=e=>hue=+e.target.value;$('zm').oninput=e=>zoom=+e.target.value;
+$('ps').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause'};
+$('au').onclick=e=>{if(tour){clearInterval(tour);tour=null;e.target.textContent='Auto tour'}else{e.target.textContent='Stop tour';tour=setInterval(()=>go((cur()+1)%V.length),8000)}};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')go((cur()+1)%V.length);if(e.key==='ArrowLeft')go((cur()+V.length-1)%V.length)});
+(function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05);
+ if(S!==lastS){lastS=S;yaw=pit=0;zoom=1;$('zm').value=1}
+ boost*=.95;
+ if(!paused){tm+=dt*spd*(1+boost*3)*(calm?.3:1);acc=Math.min(acc+spd*(1+boost*3)*(calm?.3:1),4);while(acc>=1){tick(tm);acc--}}
+ cv.style.filter='hue-rotate('+hue+'deg) saturate('+(1+boost*.8)+') brightness('+(1+boost*.35)+')';
+ const z=cam[2];
+ if(z<1){C.position.set(0,0,z);C.lookAt(Math.sin(yaw)*10-mx*3,-pit*10+my*2,-Math.cos(yaw)*10)}
+ else{const v=new T.Vector3(cam[0]+mx*z*.18,cam[1]-my*z*.12+pit*z*.6,z).multiplyScalar(zoom).applyAxisAngle(new T.Vector3(0,1,0),yaw);C.position.lerp(v,.12);C.lookAt(0,cam[1]*.2,0)}
+ R.render(S,C)})();
 </script>
 </body>
 </html>
